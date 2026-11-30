@@ -1,0 +1,312 @@
+/// A URL safe to navigate to or load as media: relative, or `http`, `https`, `mailto` or
+/// `tel`. Only `url` makes one, so `javascript:` and `data:` have no value of this type.
+pub opaque type SafeUrl {
+    raw: String
+}
+
+/// A URL safe to load as script, style or a frame: a same-origin absolute path, or
+/// `https://host/...`. Only `asset` makes one, from static bytes.
+pub opaque type ResourceUrl {
+    raw: FrozenBytes
+}
+
+/// The parts written after a base URL.
+pub opaque type UrlTail {
+    sink: Sink,
+    queried: bool,
+    slashed: bool,
+    closed: bool
+}
+
+/// Attributes whose value is a URL.
+pub type UrlAttr = Href | Src | Action | Formaction | Poster | Cite
+
+/// How a `link` uses its resource.
+pub type LinkRel = Stylesheet | Icon | Manifest | Modulepreload
+
+/// How a script loads.
+pub type ScriptLoad = Blocking | Defer | Async | Module
+
+fn ends_part(c: u8) -> bool {
+    c == b'/' || c == b'?' || c == b'#'
+}
+
+// A C0 or C1 control, DEL or a backslash anywhere. Browsers drop tabs and line breaks from a
+// URL and read `\` as `/`, so either would let the checked text and the parsed URL differ.
+fn url_bytes(raw: Bytes) -> bool {
+    let n = list.len(raw)
+    for k in 0u64 .. n {
+        let c = raw[k]
+        if c < 0x20u8 || c == 0x7fu8 || c == b'\\' {
+            return false
+        }
+        if c == 0xc2u8 && k + 1 < n && raw[k + 1] < 0xa0u8 {
+            return false
+        }
+    }
+    true
+}
+
+fn edge_space(v: String) -> bool {
+    let raw = string.as_bytes(v)
+    let n = list.len(raw)
+    if n == 0 {
+        return false
+    }
+    if let Some((first, _)) = string.next_scalar(v, 0) {
+        if std.char.is_whitespace(first) {
+            return true
+        }
+    }
+    let mut at = n - 1
+    while at > 0 && raw[at] >= 0x80u8 && raw[at] < 0xc0u8 {
+        at -= 1
+    }
+    if let Some((last, _)) = string.next_scalar(v, at) {
+        if std.char.is_whitespace(last) {
+            return true
+        }
+    }
+    false
+}
+
+// `raw[at ..]` starts an authority with a host: `//` and then a byte that ends no part.
+fn authority(raw: Bytes, at: u64) -> bool {
+    let n = list.len(raw)
+    at + 2 < n && raw[at] == b'/' && raw[at + 1] == b'/' && !ends_part(raw[at + 2])
+}
+
+fn safe_url(v: String) -> bool {
+    let raw = string.as_bytes(v)
+    let n = list.len(raw)
+    if !url_bytes(raw) || edge_space(v) {
+        return false
+    }
+    for k in 0u64 .. n {
+        let c = raw[k]
+        if ends_part(c) {
+            break
+        }
+        // A reference before the first separator could decode to a scheme downstream.
+        if c == b'&' {
+            return false
+        }
+        if c == b':' {
+            let scheme = list.slice(raw, 0, k)
+            if k == 4 && spells(scheme, 0, b"http") || k == 5 && spells(scheme, 0, b"https") {
+                return authority(raw, k + 1)
+            }
+            return k == 6 && spells(scheme, 0, b"mailto") || k == 3 && spells(scheme, 0, b"tel")
+        }
+    }
+    // A scheme-relative URL names a host. A bare `//` would take its host from what follows.
+    if n >= 2 && raw[0] == b'/' && raw[1] == b'/' {
+        return authority(raw, 0)
+    }
+    true
+}
+
+/// Checks a URL and keeps `v`. None: a control character, a backslash, surrounding
+/// whitespace, a scheme other than `http`, `https`, `mailto` or `tel`, an `http` or `https`
+/// URL without `//host`, or `&` before the first `/`, `?` or `#`. Alloc: nothing.
+pub fn url(take v: String) -> Option[SafeUrl] {
+    if safe_url(v) {
+        Some(SafeUrl(raw: take v))
+    } else {
+        None
+    }
+}
+
+fn asset_url(raw: Bytes) -> bool {
+    let n = list.len(raw)
+    if n == 0 || !string.is_utf8(raw) || !url_bytes(raw) {
+        return false
+    }
+    for c in raw {
+        if c == b' ' {
+            return false
+        }
+    }
+    let local = raw[0] == b'/' && (n == 1 || raw[1] != b'/')
+    let remote = spells(raw, 0, b"https:") && authority(raw, 6) && raw[8] != b'@'
+    local || remote
+}
+
+/// Checks a resource URL. None: not UTF-8, a control character, a space, a backslash, or
+/// neither `/path` (not `//`) nor `https://host`. Pass a `b"..."` literal or a constant:
+/// a resource URL chosen by a value is script chosen by a value.
+pub fn asset(take v: FrozenBytes) -> Option[ResourceUrl] {
+    if asset_url(bytebuf.as_bytes(v)) {
+        Some(ResourceUrl(raw: take v))
+    } else {
+        None
+    }
+}
+
+fn url_attr_name(which: UrlAttr) -> String {
+    match which {
+        Href => "href",
+        Src => "src",
+        Action => "action",
+        Formaction => "formaction",
+        Poster => "poster",
+        Cite => "cite",
+    }
+}
+
+/// Adds a URL attribute.
+pub fn url_attr(mut to: Attrs, which: UrlAttr, v: SafeUrl) {
+    escaped_pair(mut to, url_attr_name(which), v.raw)
+}
+
+/// Adds `href`.
+pub fn href(mut to: Attrs, v: SafeUrl) {
+    escaped_pair(mut to, "href", v.raw)
+}
+
+/// Adds a URL attribute as `base` followed by the parts `tail` writes, each percent-encoded,
+/// so a URL with an id or a query needs no `String`. The parts cannot change the scheme or
+/// the host of `base`.
+pub fn url_attr_with(mut to: Attrs, which: UrlAttr, base: SafeUrl, tail: scoped fn(mut UrlTail)) {
+    let raw = string.as_bytes(base.raw)
+    let n = list.len(raw)
+    let mut queried = false
+    let mut closed = false
+    for c in raw {
+        if c == b'?' {
+            queried = true
+        } else if c == b'#' {
+            closed = true
+        }
+    }
+    list.push(mut to.sink.out, b' ')
+    list.append(mut to.sink.out, string.as_bytes(url_attr_name(which)))
+    list.append(mut to.sink.out, b"=\"")
+    escape(mut to.sink.out, raw, true)
+    let mut parts = UrlTail(sink: replace(mut to.sink, hollow()), queried: queried, slashed: n >
+        0 && raw[n - 1] == b'/', closed: closed)
+    tail(mut parts)
+    to.sink = replace(mut parts.sink, hollow())
+    list.push(mut to.sink.out, b'"')
+}
+
+/// As `url_attr_with`, for `href`.
+pub fn href_with(mut to: Attrs, base: SafeUrl, tail: scoped fn(mut UrlTail)) {
+    url_attr_with(mut to, Href, base, tail)
+}
+
+fn unreserved(c: u8) -> bool {
+    alnum(c) || c == b'-' || c == b'.' || c == b'_' || c == b'~'
+}
+
+fn hex_digit(n: u8) -> u8 {
+    if n < 10u8 {
+        b'0' + n
+    } else {
+        b'A' + (n - 10u8)
+    }
+}
+
+// RFC 3986 section 2.1: every byte outside the unreserved set as `%XX`.
+fn percent(mut out: Bytes, raw: Bytes) {
+    for c in raw {
+        if unreserved(c) {
+            list.push(mut out, c)
+        } else {
+            list.push(mut out, b'%')
+            list.push(mut out, hex_digit(c >> 4))
+            list.push(mut out, hex_digit(c & 0x0fu8))
+        }
+    }
+}
+
+fn slash(mut tail: UrlTail) {
+    if tail.closed || tail.queried {
+        refuse(mut tail.sink, UrlPart)
+    }
+    if !tail.slashed {
+        list.push(mut tail.sink.out, b'/')
+    }
+    tail.slashed = false
+}
+
+/// Appends `/` and `v` as one path segment. Refused as `UrlPart` when `v` is empty, `.` or
+/// `..`, which name another path, or when the URL already has a query or a fragment.
+pub fn segment(mut tail: UrlTail, v: String) {
+    if v == "" || v == "." || v == ".." {
+        refuse(mut tail.sink, UrlPart)
+    }
+    slash(mut tail)
+    percent(mut tail.sink.out, string.as_bytes(v))
+}
+
+/// As `segment`, with `n` in decimal.
+pub fn segment_u64(mut tail: UrlTail, n: u64) {
+    slash(mut tail)
+    decimal(mut tail.sink.out, n)
+}
+
+fn pair_start(mut tail: UrlTail, key: Name) {
+    if tail.closed {
+        refuse(mut tail.sink, UrlPart)
+    }
+    if tail.queried {
+        list.append(mut tail.sink.out, b"&amp;")
+    } else {
+        list.push(mut tail.sink.out, b'?')
+    }
+    tail.queried = true
+    spell(mut tail.sink.out, key)
+    list.push(mut tail.sink.out, b'=')
+}
+
+/// Appends `key=v` to the query. Refused as `UrlPart` when the URL already has a fragment.
+pub fn query(mut tail: UrlTail, key: Name, v: String) {
+    pair_start(mut tail, key)
+    percent(mut tail.sink.out, string.as_bytes(v))
+}
+
+/// As `query`, with `n` in decimal.
+pub fn query_u64(mut tail: UrlTail, key: Name, n: u64) {
+    pair_start(mut tail, key)
+    decimal(mut tail.sink.out, n)
+}
+
+/// `<link rel href>`.
+pub fn link(mut h: Writer, how: LinkRel, v: ResourceUrl) {
+    let word = match how {
+        Stylesheet => "stylesheet",
+        Icon => "icon",
+        Manifest => "manifest",
+        Modulepreload => "modulepreload",
+    }
+    list.append(mut h.sink.out, b"<link rel=\"")
+    list.append(mut h.sink.out, string.as_bytes(word))
+    list.append(mut h.sink.out, b"\" href=\"")
+    escape(mut h.sink.out, bytebuf.as_bytes(v.raw), true)
+    list.append(mut h.sink.out, b"\">")
+}
+
+/// `<script src>`.
+pub fn script_src(mut h: Writer, v: ResourceUrl, how: ScriptLoad) {
+    list.append(mut h.sink.out, b"<script src=\"")
+    escape(mut h.sink.out, bytebuf.as_bytes(v.raw), true)
+    let rest: Bytes = match how {
+        Blocking => b"\"></script>",
+        Defer => b"\" defer></script>",
+        Async => b"\" async></script>",
+        Module => b"\" type=\"module\"></script>",
+    }
+    list.append(mut h.sink.out, rest)
+}
+
+/// `<iframe src>`. `src` is written first, so no later attribute replaces it.
+pub fn iframe(mut h: Writer, v: ResourceUrl, attrs: scoped fn(mut Attrs)) {
+    list.append(mut h.sink.out, b"<iframe src=\"")
+    escape(mut h.sink.out, bytebuf.as_bytes(v.raw), true)
+    list.push(mut h.sink.out, b'"')
+    let mut to = Attrs(sink: replace(mut h.sink, hollow()))
+    attrs(mut to)
+    h.sink = replace(mut to.sink, hollow())
+    list.append(mut h.sink.out, b"></iframe>")
+}

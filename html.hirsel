@@ -1,0 +1,427 @@
+/// Why a render appended nothing.
+/// `Expression`: a Datastar expression's literal text left a string open, used a backtick
+/// or a `/` outside a string, or put a hole where the string state is unknown.
+/// `Style`: a `style` literal held `<`, `\`, `url(`, `@import` or `expression(`.
+/// `Script`: a script or style body held a line break, its own end tag or `<!--`.
+/// `DataName`: a `data-*` name is one Datastar reads as a plugin.
+/// `UrlPart`: a URL part was `.`, `..` or empty, or followed a query or fragment it cannot follow.
+pub type Error = Expression | Style | Script | DataName | UrlPart
+
+type Sink {
+    out: Bytes,
+    err: Option[Error]
+}
+
+/// Element content under construction. Bytes enter only as the library's own tags, as
+/// escaped text, or through a trusted type. There is no raw entry.
+pub opaque type Writer {
+    sink: Sink
+}
+
+/// The attributes of the start tag being written.
+pub opaque type Attrs {
+    sink: Sink
+}
+
+/// A rendered fragment kept to splice later. Only `markup` makes one.
+pub opaque type Markup {
+    raw: Bytes
+}
+
+/// A static name: `[A-Za-z_][A-Za-z0-9_.-]*`, at most 48 bytes. It is plain, so
+/// `const TICKET: html.Name = option.unwrap(html.name("ticket"))` checks it when the
+/// package is checked.
+pub opaque type Name {
+    raw: Inline[u8, 48],
+    len: u8,
+    data_ok: bool
+}
+
+/// An element id: `[A-Za-z][A-Za-z0-9_.:-]*`.
+pub opaque type Id {
+    raw: String
+}
+
+fn hollow() -> Sink {
+    Sink(out: list.new(), err: None)
+}
+
+fn refuse(mut v: Sink, e: Error) {
+    match v.err {
+        None => {
+            v.err = Some(e)
+        },
+        Some(_) => {},
+    }
+}
+
+fn reference(mut out: Bytes, c: u8) {
+    if c == b'&' {
+        list.append(mut out, b"&amp;")
+    } else if c == b'<' {
+        list.append(mut out, b"&lt;")
+    } else if c == b'>' {
+        list.append(mut out, b"&gt;")
+    } else if c == b'"' {
+        list.append(mut out, b"&quot;")
+    } else if c == b'\n' {
+        list.append(mut out, b"&#10;")
+    } else if c == b'\r' {
+        list.append(mut out, b"&#13;")
+    } else {
+        list.append(mut out, b"\xef\xbf\xbd")
+    }
+}
+
+// Every byte that needs a reference is at most `>`, so one comparison passes ordinary text.
+fn escape(mut out: Bytes, raw: Bytes, quoted: bool) {
+    let n = list.len(raw)
+    let mut from: u64 = 0
+    for k in 0u64 .. n {
+        let c = raw[k]
+        if c <= b'>' && (c == b'&' || c == b'<' || c == b'>' || c == b'\n' || c == b'\r' || c ==
+            0u8 || (quoted && c == b'"')) {
+            list.append(mut out, list.slice(raw, from, k))
+            reference(mut out, c)
+            from = k + 1
+        }
+    }
+    list.append(mut out, list.slice(raw, from, n))
+}
+
+fn decimal(mut out: Bytes, n: u64) {
+    let mut digits: Inline[u8, 64] =[0; 64]
+    let start = int.radix_digits(n, 10, mut digits)
+    list.reserve(mut out, 64 - start)
+    let _ = bytebuf.append_inline(mut out, digits, start, 64)
+}
+
+fn signed(mut out: Bytes, n: i64) {
+    if n < 0 {
+        list.push(mut out, b'-')
+        let magnitude: u64 = int.truncate(int.wrapping_neg(n))
+        decimal(mut out, magnitude)
+    } else {
+        let magnitude: u64 = int.truncate(n)
+        decimal(mut out, magnitude)
+    }
+}
+
+fn spell(mut out: Bytes, n: Name) {
+    let size: u64 = int.widen(n.len)
+    list.reserve(mut out, size)
+    let _ = bytebuf.append_inline(mut out, n.raw, 0, size)
+}
+
+fn lower(c: u8) -> u8 {
+    if c >= b'A' && c <= b'Z' {
+        c + 32u8
+    } else {
+        c
+    }
+}
+
+fn alnum(c: u8) -> bool {
+    (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z') || (c >= b'0' && c <= b'9')
+}
+
+// True when `raw` at `at` spells `word`, which is lowercase, in either case.
+fn spells(raw: Bytes, at: u64, word: Bytes) -> bool {
+    let n = list.len(word)
+    if at + n > list.len(raw) {
+        return false
+    }
+    for k in 0u64 .. n {
+        if lower(raw[at + k]) != word[k] {
+            return false
+        }
+    }
+    true
+}
+
+fn holds(raw: Bytes, word: Bytes) -> bool {
+    let n = list.len(raw)
+    let w = list.len(word)
+    if w > n {
+        return false
+    }
+    for at in 0u64 .. n - w + 1 {
+        if spells(raw, at, word) {
+            return true
+        }
+    }
+    false
+}
+
+// Datastar reads `data-<plugin>`, and `data-<plugin>` followed by a key or modifier, as a
+// plugin. Older releases separated the key with `-`, so any separator after the name counts.
+fn claimed(raw: Bytes, plugin: Bytes) -> bool {
+    let n = list.len(plugin)
+    spells(raw, 0, plugin) && (list.len(raw) == n || !alnum(raw[n]))
+}
+
+fn plugin_name(raw: Bytes) -> bool {
+    claimed(raw, b"on") || claimed(raw, b"init") || claimed(raw, b"effect") || claimed(raw,
+        b"text") || claimed(raw, b"show") || claimed(raw, b"attr") || claimed(raw, b"class") ||
+        claimed(raw, b"style") || claimed(raw, b"computed") || claimed(raw, b"signals") || claimed(
+        raw, b"bind") || claimed(raw, b"ref") || claimed(raw, b"indicator") || claimed(raw,
+        b"json") || claimed(raw, b"ignore") || claimed(raw, b"preserve") || claimed(raw,
+        b"animate") || claimed(raw, b"custom") || claimed(raw, b"persist") || claimed(raw,
+        b"query") || claimed(raw, b"replace") || claimed(raw, b"scroll") || claimed(raw, b"view") ||
+        claimed(raw, b"match") || claimed(raw, b"star") || claimed(raw, b"rocket")
+}
+
+/// Checks a static name. None: empty, longer than 48 bytes, or a byte outside
+/// `[A-Za-z_][A-Za-z0-9_.-]*`. Alloc: nothing.
+pub fn name(v: String) -> Option[Name] {
+    let src = string.as_bytes(v)
+    let n = list.len(src)
+    if n == 0 || n > 48 {
+        return None
+    }
+    let mut buf: Inline[u8, 48] =[0; 48]
+    for k in 0u64 .. n {
+        let c = src[k]
+        let letter = (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z') || c == b'_'
+        if !letter && (k == 0 || !((c >= b'0' && c <= b'9') || c == b'.' || c == b'-')) {
+            return None
+        }
+        buf[k] = c
+    }
+    Some(Name(raw: buf, len: int.narrow(n), data_ok: !plugin_name(src)))
+}
+
+fn id_text(raw: Bytes) -> bool {
+    let n = list.len(raw)
+    if n == 0 {
+        return false
+    }
+    for k in 0u64 .. n {
+        let c = raw[k]
+        let letter = (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z')
+        if !letter && (k == 0 || !((c >= b'0' && c <= b'9') || c == b'_' || c == b'.' || c ==
+            b':' || c == b'-')) {
+            return false
+        }
+    }
+    true
+}
+
+/// Checks an id and keeps `v`. None: empty, or outside `[A-Za-z][A-Za-z0-9_.:-]*`.
+/// Alloc: nothing.
+pub fn id(take v: String) -> Option[Id] {
+    if id_text(string.as_bytes(v)) {
+        Some(Id(raw: take v))
+    } else {
+        None
+    }
+}
+
+/// Replaces the id's text with `v` when `v` is a valid id, reusing its storage, so one
+/// scratch id serves many rows. False leaves the id unchanged.
+pub fn id_set(mut slot: Id, v: String) -> bool {
+    if !id_text(string.as_bytes(v)) {
+        return false
+    }
+    string.truncate(mut slot.raw, 0)
+    string.push(mut slot.raw, v)
+    true
+}
+
+fn begin(mut out: Bytes) -> Writer {
+    Writer(sink: Sink(out: replace(mut out, list.new()), err: None))
+}
+
+fn finish(mut out: Bytes, entry: u64, take h: Writer) -> Result[(), Error] {
+    let Writer(sink: Sink(out: take done, err: err)) = take h
+    out = take done
+    match err {
+        Some(e) => {
+            list.truncate(mut out, entry)
+            Error(e)
+        },
+        None => Ok(()),
+    }
+}
+
+/// Appends the fragment `body` writes. The appended bytes hold no CR or LF.
+/// Fails: the first `Error` any call inside `body` met; `out` is then at its entry length.
+/// Alloc: GROWTH of out. Cost: O(output bytes).
+pub fn render(mut out: Bytes, body: scoped fn(mut Writer)) -> Result[(), Error] {
+    let entry = list.len(out)
+    let mut h = begin(mut out)
+    body(mut h)
+    finish(mut out, entry, take h)
+}
+
+/// Appends a whole document: the doctype, `<html lang>`, a `<head>` that starts with the
+/// UTF-8 charset and the escaped title, and a `<body>`. Fails and allocates as `render`.
+pub fn document(mut out: Bytes, lang: Name, heading: String, head: scoped fn(mut Writer),
+    body: scoped fn(mut Writer)) -> Result[(), Error] {
+    let entry = list.len(out)
+    let mut h = begin(mut out)
+    list.append(mut h.sink.out, b"<!doctype html><html lang=\"")
+    spell(mut h.sink.out, lang)
+    list.append(mut h.sink.out, b"\"><head><meta charset=\"utf-8\"><title>")
+    escape(mut h.sink.out, string.as_bytes(heading), false)
+    list.append(mut h.sink.out, b"</title>")
+    head(mut h)
+    list.append(mut h.sink.out, b"</head><body>")
+    body(mut h)
+    list.append(mut h.sink.out, b"</body></html>")
+    finish(mut out, entry, take h)
+}
+
+/// Renders `body` into a fresh buffer and seals it. Fails as `render`.
+pub fn markup(body: scoped fn(mut Writer)) -> Result[Markup, Error] {
+    let mut out: Bytes = list.new()
+    render(mut out, body)?
+    Ok(Markup(raw: take out))
+}
+
+/// Appends a sealed fragment unchanged.
+pub fn splice(mut h: Writer, m: Markup) {
+    list.append(mut h.sink.out, m.raw)
+}
+
+/// Appends `v` escaped for element content: `&`, `<` and `>` become references, LF `&#10;`,
+/// CR `&#13;` and U+0000 U+FFFD.
+pub fn push_text(mut out: Bytes, v: String) {
+    escape(mut out, string.as_bytes(v), false)
+}
+
+/// Appends `v` escaped for a double-quoted attribute value: as `push_text`, and `"`
+/// becomes `&quot;`.
+pub fn push_attr(mut out: Bytes, v: String) {
+    escape(mut out, string.as_bytes(v), true)
+}
+
+/// Appends escaped text.
+pub fn text(mut h: Writer, v: String) {
+    escape(mut h.sink.out, string.as_bytes(v), false)
+}
+
+/// Appends an integer in decimal.
+pub fn text_u64(mut h: Writer, n: u64) {
+    decimal(mut h.sink.out, n)
+}
+
+/// Appends a signed integer in decimal.
+pub fn text_i64(mut h: Writer, n: i64) {
+    signed(mut h.sink.out, n)
+}
+
+/// The attribute list that adds nothing.
+pub fn plain(mut to: Attrs) {}
+
+/// The content that adds nothing.
+pub fn empty(mut h: Writer) {}
+
+fn element(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), children: scoped fn(
+    mut Writer)) {
+    list.push(mut h.sink.out, b'<')
+    list.append(mut h.sink.out, string.as_bytes(tag))
+    let mut to = Attrs(sink: replace(mut h.sink, hollow()))
+    attrs(mut to)
+    h.sink = replace(mut to.sink, hollow())
+    list.push(mut h.sink.out, b'>')
+    children(mut h)
+    list.append(mut h.sink.out, b"</")
+    list.append(mut h.sink.out, string.as_bytes(tag))
+    list.push(mut h.sink.out, b'>')
+}
+
+fn element_text(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), v: String) {
+    list.push(mut h.sink.out, b'<')
+    list.append(mut h.sink.out, string.as_bytes(tag))
+    let mut to = Attrs(sink: replace(mut h.sink, hollow()))
+    attrs(mut to)
+    h.sink = replace(mut to.sink, hollow())
+    list.push(mut h.sink.out, b'>')
+    escape(mut h.sink.out, string.as_bytes(v), false)
+    list.append(mut h.sink.out, b"</")
+    list.append(mut h.sink.out, string.as_bytes(tag))
+    list.push(mut h.sink.out, b'>')
+}
+
+fn void_element(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs)) {
+    list.push(mut h.sink.out, b'<')
+    list.append(mut h.sink.out, string.as_bytes(tag))
+    let mut to = Attrs(sink: replace(mut h.sink, hollow()))
+    attrs(mut to)
+    h.sink = replace(mut to.sink, hollow())
+    list.push(mut h.sink.out, b'>')
+}
+
+/// `<pre>`. The parser drops one line break after the start tag, so the tag is followed by
+/// `&#10;` and content that begins with a line break keeps it.
+pub fn pre(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    list.append(mut h.sink.out, b"<pre")
+    let mut to = Attrs(sink: replace(mut h.sink, hollow()))
+    attrs(mut to)
+    h.sink = replace(mut to.sink, hollow())
+    list.append(mut h.sink.out, b">&#10;")
+    children(mut h)
+    list.append(mut h.sink.out, b"</pre>")
+}
+
+/// `<textarea>` holding `v` as its text. The start tag is followed by `&#10;`, as in `pre`.
+pub fn textarea(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    list.append(mut h.sink.out, b"<textarea")
+    let mut to = Attrs(sink: replace(mut h.sink, hollow()))
+    attrs(mut to)
+    h.sink = replace(mut to.sink, hollow())
+    list.append(mut h.sink.out, b">&#10;")
+    escape(mut h.sink.out, string.as_bytes(v), false)
+    list.append(mut h.sink.out, b"</textarea>")
+}
+
+/// `<option>` holding `v` as its text.
+pub fn option(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "option", attrs, v)
+}
+
+/// `<meta name content>`. There is no `http-equiv`.
+pub fn meta(mut h: Writer, n: Name, content: String) {
+    list.append(mut h.sink.out, b"<meta name=\"")
+    spell(mut h.sink.out, n)
+    list.append(mut h.sink.out, b"\" content=\"")
+    escape(mut h.sink.out, string.as_bytes(content), true)
+    list.append(mut h.sink.out, b"\">")
+}
+
+/// `<script>` with a static body. Refused as `Script` when the body holds a line break,
+/// `</script` or `<!--`. Pass a `b"..."` literal or a `FrozenBytes` constant: no value may
+/// reach a script body.
+pub fn script(mut h: Writer, body: FrozenBytes) {
+    let raw = bytebuf.as_bytes(body)
+    for c in raw {
+        if c == b'\n' || c == b'\r' {
+            refuse(mut h.sink, Script)
+        }
+    }
+    if holds(raw, b"</script") || holds(raw, b"<!--") {
+        refuse(mut h.sink, Script)
+    }
+    list.append(mut h.sink.out, b"<script>")
+    list.append(mut h.sink.out, raw)
+    list.append(mut h.sink.out, b"</script>")
+}
+
+/// `<style>` with a static body. A line break is written as a space. Refused as `Script`
+/// when the body holds `</style` or `<!--`. Pass a literal or a constant, as for `script`.
+pub fn style_block(mut h: Writer, body: FrozenBytes) {
+    let raw = bytebuf.as_bytes(body)
+    if holds(raw, b"</style") || holds(raw, b"<!--") {
+        refuse(mut h.sink, Script)
+    }
+    list.append(mut h.sink.out, b"<style>")
+    for c in raw {
+        if c == b'\n' || c == b'\r' {
+            list.push(mut h.sink.out, b' ')
+        } else {
+            list.push(mut h.sink.out, c)
+        }
+    }
+    list.append(mut h.sink.out, b"</style>")
+}

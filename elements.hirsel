@@ -1,0 +1,639 @@
+/// `<main>`.
+pub fn main(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "main", attrs, children)
+}
+
+/// `<header>`.
+pub fn header(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "header", attrs, children)
+}
+
+/// `<footer>`.
+pub fn footer(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "footer", attrs, children)
+}
+
+/// `<nav>`.
+pub fn nav(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "nav", attrs, children)
+}
+
+/// `<section>`.
+pub fn section(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "section", attrs, children)
+}
+
+/// `<article>`.
+pub fn article(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "article", attrs, children)
+}
+
+/// `<aside>`.
+pub fn aside(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "aside", attrs, children)
+}
+
+/// `<hgroup>`.
+pub fn hgroup(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "hgroup", attrs, children)
+}
+
+/// `<address>`.
+pub fn address(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "address", attrs, children)
+}
+
+/// `<search>`.
+pub fn search(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "search", attrs, children)
+}
+
+/// `<div>`.
+pub fn div(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "div", attrs, children)
+}
+
+/// `<p>`.
+pub fn p(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "p", attrs, children)
+}
+
+/// `<blockquote>`.
+pub fn blockquote(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "blockquote", attrs, children)
+}
+
+/// `<ol>`.
+pub fn ol(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "ol", attrs, children)
+}
+
+/// `<ul>`.
+pub fn ul(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "ul", attrs, children)
+}
+
+/// `<menu>`.
+pub fn menu(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "menu", attrs, children)
+}
+
+/// `<li>`.
+pub fn li(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "li", attrs, children)
+}
+
+/// `<dl>`.
+pub fn dl(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "dl", attrs, children)
+}
+
+/// `<dt>`.
+pub fn dt(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "dt", attrs, children)
+}
+
+/// `<dd>`.
+pub fn dd(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "dd", attrs, children)
+}
+
+/// `<figure>`.
+pub fn figure(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "figure", attrs, children)
+}
+
+/// `<figcaption>`.
+pub fn figcaption(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "figcaption", attrs, children)
+}
+
+/// `<a>`.
+pub fn a(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "a", attrs, children)
+}
+
+/// `<span>`.
+pub fn span(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "span", attrs, children)
+}
+
+/// `<strong>`.
+pub fn strong(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "strong", attrs, children)
+}
+
+/// `<em>`.
+pub fn em(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "em", attrs, children)
+}
+
+/// `<b>`.
+pub fn b(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "b", attrs, children)
+}
+
+/// `<i>`.
+pub fn i(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "i", attrs, children)
+}
+
+/// `<u>`.
+pub fn u(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "u", attrs, children)
+}
+
+/// `<s>`.
+pub fn s(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "s", attrs, children)
+}
+
+/// `<small>`.
+pub fn small(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "small", attrs, children)
+}
+
+/// `<code>`.
+pub fn code(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "code", attrs, children)
+}
+
+/// `<kbd>`.
+pub fn kbd(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "kbd", attrs, children)
+}
+
+/// `<samp>`.
+pub fn samp(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "samp", attrs, children)
+}
+
+/// `<mark>`.
+pub fn mark(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "mark", attrs, children)
+}
+
+/// `<abbr>`.
+pub fn abbr(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "abbr", attrs, children)
+}
+
+/// `<cite>`.
+pub fn cite(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "cite", attrs, children)
+}
+
+/// `<q>`.
+pub fn q(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "q", attrs, children)
+}
+
+/// `<sub>`.
+pub fn sub(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "sub", attrs, children)
+}
+
+/// `<sup>`.
+pub fn sup(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "sup", attrs, children)
+}
+
+/// `<time>`.
+pub fn time(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "time", attrs, children)
+}
+
+/// `<dfn>`.
+pub fn dfn(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "dfn", attrs, children)
+}
+
+/// `<del>`.
+pub fn del(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "del", attrs, children)
+}
+
+/// `<ins>`.
+pub fn ins(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "ins", attrs, children)
+}
+
+/// `<bdi>`.
+pub fn bdi(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "bdi", attrs, children)
+}
+
+/// `<bdo>`.
+pub fn bdo(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "bdo", attrs, children)
+}
+
+/// `<ruby>`.
+pub fn ruby(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "ruby", attrs, children)
+}
+
+/// `<rt>`.
+pub fn rt(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "rt", attrs, children)
+}
+
+/// `<rp>`.
+pub fn rp(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "rp", attrs, children)
+}
+
+/// `<table>`.
+pub fn table(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "table", attrs, children)
+}
+
+/// `<caption>`.
+pub fn caption(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "caption", attrs, children)
+}
+
+/// `<colgroup>`.
+pub fn colgroup(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "colgroup", attrs, children)
+}
+
+/// `<thead>`.
+pub fn thead(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "thead", attrs, children)
+}
+
+/// `<tbody>`.
+pub fn tbody(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "tbody", attrs, children)
+}
+
+/// `<tfoot>`.
+pub fn tfoot(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "tfoot", attrs, children)
+}
+
+/// `<tr>`.
+pub fn tr(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "tr", attrs, children)
+}
+
+/// `<th>`.
+pub fn th(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "th", attrs, children)
+}
+
+/// `<td>`.
+pub fn td(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "td", attrs, children)
+}
+
+/// `<form>`.
+pub fn form(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "form", attrs, children)
+}
+
+/// `<label>`.
+pub fn label(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "label", attrs, children)
+}
+
+/// `<button>`.
+pub fn button(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "button", attrs, children)
+}
+
+/// `<select>`.
+pub fn select(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "select", attrs, children)
+}
+
+/// `<optgroup>`.
+pub fn optgroup(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "optgroup", attrs, children)
+}
+
+/// `<fieldset>`.
+pub fn fieldset(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "fieldset", attrs, children)
+}
+
+/// `<legend>`.
+pub fn legend(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "legend", attrs, children)
+}
+
+/// `<output>`.
+pub fn output(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "output", attrs, children)
+}
+
+/// `<progress>`.
+pub fn progress(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "progress", attrs, children)
+}
+
+/// `<meter>`.
+pub fn meter(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "meter", attrs, children)
+}
+
+/// `<datalist>`.
+pub fn datalist(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "datalist", attrs, children)
+}
+
+/// `<details>`.
+pub fn details(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "details", attrs, children)
+}
+
+/// `<summary>`.
+pub fn summary(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "summary", attrs, children)
+}
+
+/// `<dialog>`.
+pub fn dialog(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "dialog", attrs, children)
+}
+
+/// `<video>`.
+pub fn video(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "video", attrs, children)
+}
+
+/// `<audio>`.
+pub fn audio(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "audio", attrs, children)
+}
+
+/// `<picture>`.
+pub fn picture(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "picture", attrs, children)
+}
+
+/// `<canvas>`.
+pub fn canvas(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "canvas", attrs, children)
+}
+
+/// `<h1>`.
+pub fn h1(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "h1", attrs, children)
+}
+
+/// `<h2>`.
+pub fn h2(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "h2", attrs, children)
+}
+
+/// `<h3>`.
+pub fn h3(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "h3", attrs, children)
+}
+
+/// `<h4>`.
+pub fn h4(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "h4", attrs, children)
+}
+
+/// `<h5>`.
+pub fn h5(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "h5", attrs, children)
+}
+
+/// `<h6>`.
+pub fn h6(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "h6", attrs, children)
+}
+
+/// `<h1>` holding `v` as its text.
+pub fn h1_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "h1", attrs, v)
+}
+
+/// `<h2>` holding `v` as its text.
+pub fn h2_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "h2", attrs, v)
+}
+
+/// `<h3>` holding `v` as its text.
+pub fn h3_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "h3", attrs, v)
+}
+
+/// `<h4>` holding `v` as its text.
+pub fn h4_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "h4", attrs, v)
+}
+
+/// `<h5>` holding `v` as its text.
+pub fn h5_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "h5", attrs, v)
+}
+
+/// `<h6>` holding `v` as its text.
+pub fn h6_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "h6", attrs, v)
+}
+
+/// `<div>` holding `v` as its text.
+pub fn div_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "div", attrs, v)
+}
+
+/// `<p>` holding `v` as its text.
+pub fn p_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "p", attrs, v)
+}
+
+/// `<li>` holding `v` as its text.
+pub fn li_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "li", attrs, v)
+}
+
+/// `<dt>` holding `v` as its text.
+pub fn dt_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "dt", attrs, v)
+}
+
+/// `<dd>` holding `v` as its text.
+pub fn dd_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "dd", attrs, v)
+}
+
+/// `<figcaption>` holding `v` as its text.
+pub fn figcaption_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "figcaption", attrs, v)
+}
+
+/// `<a>` holding `v` as its text.
+pub fn a_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "a", attrs, v)
+}
+
+/// `<span>` holding `v` as its text.
+pub fn span_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "span", attrs, v)
+}
+
+/// `<strong>` holding `v` as its text.
+pub fn strong_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "strong", attrs, v)
+}
+
+/// `<em>` holding `v` as its text.
+pub fn em_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "em", attrs, v)
+}
+
+/// `<b>` holding `v` as its text.
+pub fn b_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "b", attrs, v)
+}
+
+/// `<i>` holding `v` as its text.
+pub fn i_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "i", attrs, v)
+}
+
+/// `<u>` holding `v` as its text.
+pub fn u_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "u", attrs, v)
+}
+
+/// `<s>` holding `v` as its text.
+pub fn s_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "s", attrs, v)
+}
+
+/// `<small>` holding `v` as its text.
+pub fn small_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "small", attrs, v)
+}
+
+/// `<code>` holding `v` as its text.
+pub fn code_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "code", attrs, v)
+}
+
+/// `<kbd>` holding `v` as its text.
+pub fn kbd_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "kbd", attrs, v)
+}
+
+/// `<samp>` holding `v` as its text.
+pub fn samp_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "samp", attrs, v)
+}
+
+/// `<mark>` holding `v` as its text.
+pub fn mark_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "mark", attrs, v)
+}
+
+/// `<abbr>` holding `v` as its text.
+pub fn abbr_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "abbr", attrs, v)
+}
+
+/// `<cite>` holding `v` as its text.
+pub fn cite_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "cite", attrs, v)
+}
+
+/// `<q>` holding `v` as its text.
+pub fn q_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "q", attrs, v)
+}
+
+/// `<sub>` holding `v` as its text.
+pub fn sub_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "sub", attrs, v)
+}
+
+/// `<sup>` holding `v` as its text.
+pub fn sup_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "sup", attrs, v)
+}
+
+/// `<time>` holding `v` as its text.
+pub fn time_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "time", attrs, v)
+}
+
+/// `<caption>` holding `v` as its text.
+pub fn caption_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "caption", attrs, v)
+}
+
+/// `<th>` holding `v` as its text.
+pub fn th_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "th", attrs, v)
+}
+
+/// `<td>` holding `v` as its text.
+pub fn td_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "td", attrs, v)
+}
+
+/// `<label>` holding `v` as its text.
+pub fn label_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "label", attrs, v)
+}
+
+/// `<button>` holding `v` as its text.
+pub fn button_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "button", attrs, v)
+}
+
+/// `<legend>` holding `v` as its text.
+pub fn legend_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "legend", attrs, v)
+}
+
+/// `<summary>` holding `v` as its text.
+pub fn summary_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+    element_text(mut h, "summary", attrs, v)
+}
+
+/// `<br>`, a void element.
+pub fn br(mut h: Writer, attrs: scoped fn(mut Attrs)) {
+    void_element(mut h, "br", attrs)
+}
+
+/// `<hr>`, a void element.
+pub fn hr(mut h: Writer, attrs: scoped fn(mut Attrs)) {
+    void_element(mut h, "hr", attrs)
+}
+
+/// `<wbr>`, a void element.
+pub fn wbr(mut h: Writer, attrs: scoped fn(mut Attrs)) {
+    void_element(mut h, "wbr", attrs)
+}
+
+/// `<img>`, a void element.
+pub fn img(mut h: Writer, attrs: scoped fn(mut Attrs)) {
+    void_element(mut h, "img", attrs)
+}
+
+/// `<input>`, a void element.
+pub fn input(mut h: Writer, attrs: scoped fn(mut Attrs)) {
+    void_element(mut h, "input", attrs)
+}
+
+/// `<source>`, a void element.
+pub fn source(mut h: Writer, attrs: scoped fn(mut Attrs)) {
+    void_element(mut h, "source", attrs)
+}
+
+/// `<track>`, a void element.
+pub fn track(mut h: Writer, attrs: scoped fn(mut Attrs)) {
+    void_element(mut h, "track", attrs)
+}
+
+/// `<col>`, a void element.
+pub fn col(mut h: Writer, attrs: scoped fn(mut Attrs)) {
+    void_element(mut h, "col", attrs)
+}

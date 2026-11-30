@@ -1,0 +1,9 @@
+pkg_v1.Package(
+    name: "hirsel.ai/html",
+    version: "1.0.0",
+    description: Some("Scoped HTML builder with escaping chosen by type."),
+    charge: ChargeV1,
+    sources: [("html.hirsel", "html"), ("elements.hirsel", "html"), ("attrs.hirsel", "html"), ("url.hirsel", "html"), ("datastar.hirsel", "html")],
+    dependencies: [("std", Toolchain(package: "std", major: 1, authority: []))],
+    tests: Some(Tests(sources: [("laws.hirsel", "laws")], root_limit: Some(67108864), grants: [], runs: [])),
+)

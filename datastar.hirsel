@@ -1,0 +1,232 @@
+/// A Datastar expression under construction: static code, and values written as JavaScript
+/// literals.
+pub opaque type Expr {
+    sink: Sink,
+    quote: u8,
+    escaped: bool
+}
+
+/// A `style` attribute under construction: static declarations and numbers.
+pub opaque type Css {
+    sink: Sink
+}
+
+/// Datastar attributes that take an expression and no key.
+pub type Plugin = Text | Show | Init | Effect | Class | Signals | Style | OnIntersect | OnInterval
+    | OnSignalPatch
+
+/// Datastar attributes that take a key and an expression: `data-class:selected`.
+pub type Keyed = Class | Signals | Computed | Style
+
+/// Datastar attributes whose value is a signal path.
+pub type SignalAttr = Bind | Ref | Indicator
+
+fn expression(mut to: Attrs, build: scoped fn(mut Expr)) {
+    list.append(mut to.sink.out, b"=\"")
+    let mut e = Expr(sink: replace(mut to.sink, hollow()), quote: 0u8, escaped: false)
+    build(mut e)
+    if e.quote != 0u8 || e.escaped {
+        refuse(mut e.sink, Expression)
+    }
+    to.sink = replace(mut e.sink, hollow())
+    list.push(mut to.sink.out, b'"')
+}
+
+/// Adds `data-on:<event>` with the expression `build` writes. A modifier is part of the
+/// name: `click__debounce.500ms`.
+pub fn on(mut to: Attrs, event: Name, build: scoped fn(mut Expr)) {
+    list.append(mut to.sink.out, b" data-on:")
+    spell(mut to.sink.out, event)
+    expression(mut to, build)
+}
+
+/// Adds a Datastar attribute with the expression `build` writes.
+pub fn ds(mut to: Attrs, which: Plugin, build: scoped fn(mut Expr)) {
+    let key = match which {
+        Text => " data-text",
+        Show => " data-show",
+        Init => " data-init",
+        Effect => " data-effect",
+        Class => " data-class",
+        Signals => " data-signals",
+        Style => " data-style",
+        OnIntersect => " data-on-intersect",
+        OnInterval => " data-on-interval",
+        OnSignalPatch => " data-on-signal-patch",
+    }
+    list.append(mut to.sink.out, string.as_bytes(key))
+    expression(mut to, build)
+}
+
+/// Adds a keyed Datastar attribute, `data-<plugin>:<key>`, with the expression `build`
+/// writes.
+pub fn ds_key(mut to: Attrs, which: Keyed, key: Name, build: scoped fn(mut Expr)) {
+    let prefix = match which {
+        Class => " data-class:",
+        Signals => " data-signals:",
+        Computed => " data-computed:",
+        Style => " data-style:",
+    }
+    list.append(mut to.sink.out, string.as_bytes(prefix))
+    spell(mut to.sink.out, key)
+    expression(mut to, build)
+}
+
+/// Adds `data-bind`, `data-ref` or `data-indicator` with a signal path.
+pub fn signal(mut to: Attrs, which: SignalAttr, path: Name) {
+    let key = match which {
+        Bind => " data-bind=\"",
+        Ref => " data-ref=\"",
+        Indicator => " data-indicator=\"",
+    }
+    list.append(mut to.sink.out, string.as_bytes(key))
+    spell(mut to.sink.out, path)
+    list.push(mut to.sink.out, b'"')
+}
+
+/// Appends static JavaScript. Pass a `b"..."` literal or a `FrozenBytes` constant: this
+/// text is code. Refused as `Expression` when it holds a backtick or a `/` outside a
+/// string, where a three-state lexer loses track of what follows.
+pub fn js(mut e: Expr, lit: FrozenBytes) {
+    let raw = bytebuf.as_bytes(lit)
+    for c in raw {
+        if e.quote == 0u8 {
+            if c == b'\'' || c == b'"' {
+                e.quote = c
+            } else if c == b'`' || c == b'/' {
+                refuse(mut e.sink, Expression)
+            }
+        } else if e.escaped {
+            e.escaped = false
+        } else if c == b'\\' {
+            e.escaped = true
+        } else if c == e.quote {
+            e.quote = 0u8
+        }
+    }
+    escape(mut e.sink.out, raw, true)
+}
+
+fn hex4(mut out: Bytes, c: u8) {
+    list.append(mut out, b"\\u00")
+    list.push(mut out, lower(hex_digit(c >> 4)))
+    list.push(mut out, lower(hex_digit(c & 0x0fu8)))
+}
+
+// A string body no layer can read as anything else: no quote or backslash for JavaScript,
+// no `&`, `<` or `>` for HTML, no `$` or `@` for Datastar's rewriting, and no line break.
+fn js_body(mut out: Bytes, raw: Bytes) {
+    let n = list.len(raw)
+    let mut k: u64 = 0
+    while k < n {
+        let c = raw[k]
+        if c < 0x20u8 || c == 0x7fu8 || c == b'\\' || c == b'\'' || c == b'"' || c == b'`' || c ==
+            b'&' || c == b'<' || c == b'>' || c == b'$' || c == b'@' {
+            hex4(mut out, c)
+        } else if c == 0xe2u8 && k + 2 < n && raw[k + 1] == 0x80u8 && (raw[k + 2] == 0xa8u8 ||
+            raw[k + 2] == 0xa9u8) {
+            if raw[k + 2] == 0xa8u8 {
+                list.append(mut out, b"\\u2028")
+            } else {
+                list.append(mut out, b"\\u2029")
+            }
+            k += 2
+        } else {
+            list.push(mut out, c)
+        }
+        k += 1
+    }
+}
+
+// A hole right after a backslash would become part of the author's escape.
+fn hole(mut e: Expr) {
+    if e.escaped {
+        refuse(mut e.sink, Expression)
+    }
+}
+
+/// Appends `v` as a string value: a whole quoted literal in code, or the escaped body
+/// inside a string the static text opened.
+pub fn js_str(mut e: Expr, v: String) {
+    hole(mut e)
+    if e.quote == 0u8 {
+        list.push(mut e.sink.out, b'\'')
+        js_body(mut e.sink.out, string.as_bytes(v))
+        list.push(mut e.sink.out, b'\'')
+    } else {
+        js_body(mut e.sink.out, string.as_bytes(v))
+    }
+}
+
+/// Appends `v` percent-encoded as one URL component, inside a string the static text
+/// opened: `@post('/assign?name=` then this then `')`. Refused as `Expression` in code.
+pub fn js_uri(mut e: Expr, v: String) {
+    hole(mut e)
+    if e.quote == 0u8 {
+        refuse(mut e.sink, Expression)
+    }
+    percent(mut e.sink.out, string.as_bytes(v))
+}
+
+/// Appends `n` in decimal.
+pub fn js_u64(mut e: Expr, n: u64) {
+    hole(mut e)
+    decimal(mut e.sink.out, n)
+}
+
+/// Appends `n` in decimal. A negative number in code is parenthesized, so it cannot join
+/// the operator before it.
+pub fn js_i64(mut e: Expr, n: i64) {
+    hole(mut e)
+    if n < 0 && e.quote == 0u8 {
+        list.push(mut e.sink.out, b'(')
+        signed(mut e.sink.out, n)
+        list.push(mut e.sink.out, b')')
+    } else {
+        signed(mut e.sink.out, n)
+    }
+}
+
+/// Appends `true` or `false`.
+pub fn js_bool(mut e: Expr, v: bool) {
+    hole(mut e)
+    if v {
+        list.append(mut e.sink.out, b"true")
+    } else {
+        list.append(mut e.sink.out, b"false")
+    }
+}
+
+/// Adds `style` with the declarations `build` writes.
+pub fn style(mut to: Attrs, build: scoped fn(mut Css)) {
+    list.append(mut to.sink.out, b" style=\"")
+    let mut sheet = Css(sink: replace(mut to.sink, hollow()))
+    build(mut sheet)
+    to.sink = replace(mut sheet.sink, hollow())
+    list.push(mut to.sink.out, b'"')
+}
+
+/// Appends static declarations. Pass a `b"..."` literal or a constant. Refused as `Style`
+/// when the text holds `<`, `\`, `url(`, `@import` or `expression(`.
+pub fn css(mut sheet: Css, lit: FrozenBytes) {
+    let raw = bytebuf.as_bytes(lit)
+    for c in raw {
+        if c == b'<' || c == b'\\' {
+            refuse(mut sheet.sink, Style)
+        }
+    }
+    if holds(raw, b"url(") || holds(raw, b"@import") || holds(raw, b"expression(") {
+        refuse(mut sheet.sink, Style)
+    }
+    escape(mut sheet.sink.out, raw, true)
+}
+
+/// Appends `n` in decimal.
+pub fn css_u64(mut sheet: Css, n: u64) {
+    decimal(mut sheet.sink.out, n)
+}
+
+/// Appends a signed `n` in decimal.
+pub fn css_i64(mut sheet: Css, n: i64) {
+    signed(mut sheet.sink.out, n)
+}

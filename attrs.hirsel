@@ -1,0 +1,435 @@
+/// Attributes whose value is text.
+pub type TextAttr = Title | Alt | Value | Placeholder | FieldName | Lang | Label | Datetime | Accept
+    | Pattern | Min | Max | Step | Autocomplete
+
+/// Attributes whose value is a count.
+pub type NumAttr = Width | Height | Colspan | Rowspan | Span | Maxlength | Minlength | Size | Rows
+    | Cols | Start | Value | Min | Max | Step | High | Low | Optimum
+
+/// Boolean attributes: present or absent.
+pub type Flag = Disabled | Checked | Selected | Required | Readonly | Multiple | Autofocus | Hidden
+    | Open | Novalidate | Formnovalidate | Controls | Autoplay | Loop | Muted | Playsinline
+    | Reversed | Inert | Default
+
+/// Attributes that spell `true` or `false`.
+pub type Toggle = Spellcheck | Draggable | Contenteditable | AriaHidden | AriaExpanded
+    | AriaSelected | AriaChecked | AriaDisabled | AriaPressed | AriaBusy | AriaRequired
+    | AriaInvalid | AriaModal
+
+/// Attributes that name another element by id.
+pub type IdRef = For | Form | Datalist | Headers | Labelledby | Describedby | AriaControls
+    | Popovertarget
+
+pub type InputType = Text | Password | Email | Number | Checkbox | Radio | Submit | Reset | Button
+    | Hidden | Search | Tel | Url | Date | Time | DatetimeLocal | Month | Week | Color | Range
+    | File
+
+pub type ButtonType = Submit | Reset | Button
+
+pub type Method = Get | Post | Dialog
+
+pub type Enctype = UrlEncoded | Multipart | TextPlain
+
+pub type Target = SameFrame | Blank | Parent | Top
+
+pub type Rel = Noopener | Noreferrer | NoopenerNoreferrer | Nofollow
+
+pub type Dir = Ltr | Rtl | Auto
+
+pub type Loading = Lazy | Eager
+
+pub type Scope = Row | Col | Rowgroup | Colgroup
+
+pub type Preload = Nothing | Metadata | Everything
+
+pub type Inputmode = NoKeys | TextKeys | Decimal | Numeric | TelKeys | SearchKeys | EmailKeys
+    | UrlKeys
+
+pub type Popover = Automatic | Manual
+
+pub type Wrap = Soft | Hard
+
+pub type TrackKind = Subtitles | Captions | Descriptions | Chapters | Metadata
+
+// Every attribute name and keyword below is the library's own text, so it is written as is.
+fn pair(mut to: Attrs, key: String, word: String) {
+    list.push(mut to.sink.out, b' ')
+    list.append(mut to.sink.out, string.as_bytes(key))
+    list.append(mut to.sink.out, b"=\"")
+    list.append(mut to.sink.out, string.as_bytes(word))
+    list.push(mut to.sink.out, b'"')
+}
+
+fn escaped_pair(mut to: Attrs, key: String, v: String) {
+    list.push(mut to.sink.out, b' ')
+    list.append(mut to.sink.out, string.as_bytes(key))
+    list.append(mut to.sink.out, b"=\"")
+    escape(mut to.sink.out, string.as_bytes(v), true)
+    list.push(mut to.sink.out, b'"')
+}
+
+fn counted_pair(mut to: Attrs, key: String, n: u64) {
+    list.push(mut to.sink.out, b' ')
+    list.append(mut to.sink.out, string.as_bytes(key))
+    list.append(mut to.sink.out, b"=\"")
+    decimal(mut to.sink.out, n)
+    list.push(mut to.sink.out, b'"')
+}
+
+/// Adds a text attribute, its value escaped for a double-quoted attribute.
+pub fn attr(mut to: Attrs, which: TextAttr, v: String) {
+    let key = match which {
+        Title => "title",
+        Alt => "alt",
+        Value => "value",
+        Placeholder => "placeholder",
+        FieldName => "name",
+        Lang => "lang",
+        Label => "label",
+        Datetime => "datetime",
+        Accept => "accept",
+        Pattern => "pattern",
+        Min => "min",
+        Max => "max",
+        Step => "step",
+        Autocomplete => "autocomplete",
+    }
+    escaped_pair(mut to, key, v)
+}
+
+/// Adds `class`, its value escaped as attribute text.
+pub fn class(mut to: Attrs, v: String) {
+    escaped_pair(mut to, "class", v)
+}
+
+/// Adds a count attribute in decimal.
+pub fn num(mut to: Attrs, which: NumAttr, n: u64) {
+    let key = match which {
+        Width => "width",
+        Height => "height",
+        Colspan => "colspan",
+        Rowspan => "rowspan",
+        Span => "span",
+        Maxlength => "maxlength",
+        Minlength => "minlength",
+        Size => "size",
+        Rows => "rows",
+        Cols => "cols",
+        Start => "start",
+        Value => "value",
+        Min => "min",
+        Max => "max",
+        Step => "step",
+        High => "high",
+        Low => "low",
+        Optimum => "optimum",
+    }
+    counted_pair(mut to, key, n)
+}
+
+/// Adds `tabindex`.
+pub fn tabindex(mut to: Attrs, n: i64) {
+    list.append(mut to.sink.out, b" tabindex=\"")
+    signed(mut to.sink.out, n)
+    list.push(mut to.sink.out, b'"')
+}
+
+/// Adds a boolean attribute when `present`.
+pub fn flag(mut to: Attrs, which: Flag, present: bool) {
+    if !present {
+        return
+    }
+    let key = match which {
+        Disabled => "disabled",
+        Checked => "checked",
+        Selected => "selected",
+        Required => "required",
+        Readonly => "readonly",
+        Multiple => "multiple",
+        Autofocus => "autofocus",
+        Hidden => "hidden",
+        Open => "open",
+        Novalidate => "novalidate",
+        Formnovalidate => "formnovalidate",
+        Controls => "controls",
+        Autoplay => "autoplay",
+        Loop => "loop",
+        Muted => "muted",
+        Playsinline => "playsinline",
+        Reversed => "reversed",
+        Inert => "inert",
+        Default => "default",
+    }
+    list.push(mut to.sink.out, b' ')
+    list.append(mut to.sink.out, string.as_bytes(key))
+}
+
+/// Adds an attribute that spells `true` or `false`.
+pub fn toggle(mut to: Attrs, which: Toggle, on_state: bool) {
+    let key = match which {
+        Spellcheck => "spellcheck",
+        Draggable => "draggable",
+        Contenteditable => "contenteditable",
+        AriaHidden => "aria-hidden",
+        AriaExpanded => "aria-expanded",
+        AriaSelected => "aria-selected",
+        AriaChecked => "aria-checked",
+        AriaDisabled => "aria-disabled",
+        AriaPressed => "aria-pressed",
+        AriaBusy => "aria-busy",
+        AriaRequired => "aria-required",
+        AriaInvalid => "aria-invalid",
+        AriaModal => "aria-modal",
+    }
+    if on_state {
+        pair(mut to, key, "true")
+    } else {
+        pair(mut to, key, "false")
+    }
+}
+
+/// Adds `id`.
+pub fn set_id(mut to: Attrs, v: Id) {
+    pair(mut to, "id", v.raw)
+}
+
+/// Adds `id` as `stem` followed by `n` in decimal, so a row id needs no `String`.
+pub fn set_id_n(mut to: Attrs, stem: Id, n: u64) {
+    list.append(mut to.sink.out, b" id=\"")
+    list.append(mut to.sink.out, string.as_bytes(stem.raw))
+    decimal(mut to.sink.out, n)
+    list.push(mut to.sink.out, b'"')
+}
+
+fn idref_name(which: IdRef) -> String {
+    match which {
+        For => "for",
+        Form => "form",
+        Datalist => "list",
+        Headers => "headers",
+        Labelledby => "aria-labelledby",
+        Describedby => "aria-describedby",
+        AriaControls => "aria-controls",
+        Popovertarget => "popovertarget",
+    }
+}
+
+/// Adds an attribute that names another element by id.
+pub fn idref(mut to: Attrs, which: IdRef, v: Id) {
+    pair(mut to, idref_name(which), v.raw)
+}
+
+/// As `idref`, naming the id `set_id_n` writes for the same `stem` and `n`.
+pub fn idref_n(mut to: Attrs, which: IdRef, stem: Id, n: u64) {
+    list.push(mut to.sink.out, b' ')
+    list.append(mut to.sink.out, string.as_bytes(idref_name(which)))
+    list.append(mut to.sink.out, b"=\"")
+    list.append(mut to.sink.out, string.as_bytes(stem.raw))
+    decimal(mut to.sink.out, n)
+    list.push(mut to.sink.out, b'"')
+}
+
+/// Adds `data-<key>`. Refused as `DataName` when Datastar would read the name as a plugin.
+pub fn data(mut to: Attrs, key: Name, v: String) {
+    if !key.data_ok {
+        refuse(mut to.sink, DataName)
+    }
+    list.append(mut to.sink.out, b" data-")
+    spell(mut to.sink.out, key)
+    list.append(mut to.sink.out, b"=\"")
+    escape(mut to.sink.out, string.as_bytes(v), true)
+    list.push(mut to.sink.out, b'"')
+}
+
+/// As `data`, with the value in decimal.
+pub fn data_u64(mut to: Attrs, key: Name, n: u64) {
+    if !key.data_ok {
+        refuse(mut to.sink, DataName)
+    }
+    list.append(mut to.sink.out, b" data-")
+    spell(mut to.sink.out, key)
+    list.append(mut to.sink.out, b"=\"")
+    decimal(mut to.sink.out, n)
+    list.push(mut to.sink.out, b'"')
+}
+
+/// Adds `aria-<key>` with a text value.
+pub fn aria(mut to: Attrs, key: Name, v: String) {
+    list.append(mut to.sink.out, b" aria-")
+    spell(mut to.sink.out, key)
+    list.append(mut to.sink.out, b"=\"")
+    escape(mut to.sink.out, string.as_bytes(v), true)
+    list.push(mut to.sink.out, b'"')
+}
+
+/// Adds `role`.
+pub fn role(mut to: Attrs, v: Name) {
+    list.append(mut to.sink.out, b" role=\"")
+    spell(mut to.sink.out, v)
+    list.push(mut to.sink.out, b'"')
+}
+
+/// Adds `type` to an `input`.
+pub fn input_type(mut to: Attrs, v: InputType) {
+    let word = match v {
+        Text => "text",
+        Password => "password",
+        Email => "email",
+        Number => "number",
+        Checkbox => "checkbox",
+        Radio => "radio",
+        Submit => "submit",
+        Reset => "reset",
+        Button => "button",
+        Hidden => "hidden",
+        Search => "search",
+        Tel => "tel",
+        Url => "url",
+        Date => "date",
+        Time => "time",
+        DatetimeLocal => "datetime-local",
+        Month => "month",
+        Week => "week",
+        Color => "color",
+        Range => "range",
+        File => "file",
+    }
+    pair(mut to, "type", word)
+}
+
+/// Adds `type` to a `button`.
+pub fn button_type(mut to: Attrs, v: ButtonType) {
+    let word = match v {
+        Submit => "submit",
+        Reset => "reset",
+        Button => "button",
+    }
+    pair(mut to, "type", word)
+}
+
+/// Adds `method` to a `form`.
+pub fn method(mut to: Attrs, v: Method) {
+    let word = match v {
+        Get => "get",
+        Post => "post",
+        Dialog => "dialog",
+    }
+    pair(mut to, "method", word)
+}
+
+/// Adds `enctype` to a `form`.
+pub fn enctype(mut to: Attrs, v: Enctype) {
+    let word = match v {
+        UrlEncoded => "application/x-www-form-urlencoded",
+        Multipart => "multipart/form-data",
+        TextPlain => "text/plain",
+    }
+    pair(mut to, "enctype", word)
+}
+
+/// Adds `target`.
+pub fn target(mut to: Attrs, v: Target) {
+    let word = match v {
+        SameFrame => "_self",
+        Blank => "_blank",
+        Parent => "_parent",
+        Top => "_top",
+    }
+    pair(mut to, "target", word)
+}
+
+/// Adds `rel` to a link.
+pub fn rel(mut to: Attrs, v: Rel) {
+    let word = match v {
+        Noopener => "noopener",
+        Noreferrer => "noreferrer",
+        NoopenerNoreferrer => "noopener noreferrer",
+        Nofollow => "nofollow",
+    }
+    pair(mut to, "rel", word)
+}
+
+/// Adds `dir`.
+pub fn dir(mut to: Attrs, v: Dir) {
+    let word = match v {
+        Ltr => "ltr",
+        Rtl => "rtl",
+        Auto => "auto",
+    }
+    pair(mut to, "dir", word)
+}
+
+/// Adds `loading`.
+pub fn loading(mut to: Attrs, v: Loading) {
+    let word = match v {
+        Lazy => "lazy",
+        Eager => "eager",
+    }
+    pair(mut to, "loading", word)
+}
+
+/// Adds `scope` to a `th`.
+pub fn scope(mut to: Attrs, v: Scope) {
+    let word = match v {
+        Row => "row",
+        Col => "col",
+        Rowgroup => "rowgroup",
+        Colgroup => "colgroup",
+    }
+    pair(mut to, "scope", word)
+}
+
+/// Adds `preload` to a media element.
+pub fn preload(mut to: Attrs, v: Preload) {
+    let word = match v {
+        Nothing => "none",
+        Metadata => "metadata",
+        Everything => "auto",
+    }
+    pair(mut to, "preload", word)
+}
+
+/// Adds `inputmode`.
+pub fn inputmode(mut to: Attrs, v: Inputmode) {
+    let word = match v {
+        NoKeys => "none",
+        TextKeys => "text",
+        Decimal => "decimal",
+        Numeric => "numeric",
+        TelKeys => "tel",
+        SearchKeys => "search",
+        EmailKeys => "email",
+        UrlKeys => "url",
+    }
+    pair(mut to, "inputmode", word)
+}
+
+/// Adds `popover`.
+pub fn popover(mut to: Attrs, v: Popover) {
+    let word = match v {
+        Automatic => "auto",
+        Manual => "manual",
+    }
+    pair(mut to, "popover", word)
+}
+
+/// Adds `wrap` to a `textarea`.
+pub fn wrap(mut to: Attrs, v: Wrap) {
+    let word = match v {
+        Soft => "soft",
+        Hard => "hard",
+    }
+    pair(mut to, "wrap", word)
+}
+
+/// Adds `kind` to a `track`.
+pub fn kind(mut to: Attrs, v: TrackKind) {
+    let word = match v {
+        Subtitles => "subtitles",
+        Captions => "captions",
+        Descriptions => "descriptions",
+        Chapters => "chapters",
+        Metadata => "metadata",
+    }
+    pair(mut to, "kind", word)
+}
