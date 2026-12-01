@@ -199,14 +199,6 @@ fn unreserved(c: u8) -> bool {
     alnum(c) || c == b'-' || c == b'.' || c == b'_' || c == b'~'
 }
 
-fn hex_digit(n: u8) -> u8 {
-    if n < 10u8 {
-        b'0' + n
-    } else {
-        b'A' + (n - 10u8)
-    }
-}
-
 // RFC 3986 section 2.1: every byte outside the unreserved set as `%XX`.
 fn percent(mut out: Bytes, raw: Bytes) {
     for c in raw {
@@ -214,8 +206,9 @@ fn percent(mut out: Bytes, raw: Bytes) {
             list.push(mut out, c)
         } else {
             list.push(mut out, b'%')
-            list.push(mut out, hex_digit(c >> 4))
-            list.push(mut out, hex_digit(c & 0x0fu8))
+            let (high, low) = std.hex.encode_byte(c, true)
+            list.push(mut out, high)
+            list.push(mut out, low)
         }
     }
 }

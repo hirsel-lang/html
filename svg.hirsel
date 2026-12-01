@@ -154,14 +154,6 @@ fn real(mut out: Bytes, x: f64) {
     }
 }
 
-fn hex(n: u8) -> u8 {
-    if n < 10u8 {
-        b'0' + n
-    } else {
-        b'a' + (n - 10u8)
-    }
-}
-
 // ---------------------------------------------------------------------------------------
 // Attributes
 // Every attribute name and keyword below is the library's own text, so it is written as is.
@@ -309,12 +301,11 @@ pub fn paint(mut to: html.Attrs, which: PaintAttr, v: Paint) {
         },
         Rgb(red, green, blue) => {
             list.push(mut out, b'#')
-            list.push(mut out, hex(red >> 4))
-            list.push(mut out, hex(red & 0x0fu8))
-            list.push(mut out, hex(green >> 4))
-            list.push(mut out, hex(green & 0x0fu8))
-            list.push(mut out, hex(blue >> 4))
-            list.push(mut out, hex(blue & 0x0fu8))
+            for channel in[red, green, blue] {
+                let (high, low) = std.hex.encode_byte(channel, false)
+                list.push(mut out, high)
+                list.push(mut out, low)
+            }
         },
         Named(word) => {
             html.spell(mut out, word)

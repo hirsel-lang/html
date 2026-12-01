@@ -109,8 +109,9 @@ pub fn js(mut e: Expr, lit: FrozenBytes) {
 
 fn hex4(mut out: Bytes, c: u8) {
     list.append(mut out, b"\\u00")
-    list.push(mut out, lower(hex_digit(c >> 4)))
-    list.push(mut out, lower(hex_digit(c & 0x0fu8)))
+    let (high, low) = std.hex.encode_byte(c, false)
+    list.push(mut out, high)
+    list.push(mut out, low)
 }
 
 // A string body no layer can read as anything else: no quote or backslash for JavaScript,
