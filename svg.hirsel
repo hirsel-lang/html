@@ -1,0 +1,817 @@
+// Inline SVG, written into the same `html.Writer` as HTML.
+//
+// A parser decides what is SVG by position, not by name. WHATWG HTML 13.2.6.4.7 ("in
+// body", a start tag whose tag name is "svg") puts `<svg>` in the SVG namespace, and
+// 13.2.6.5 ("The rules for parsing tokens in foreign content") puts every start tag inside
+// it there too, until an HTML integration point (`foreignObject`, `desc`, `title`), whose
+// content is HTML again. So `html.a` inside `svg` is an SVG `a`, and `html.div` inside
+// `foreign_object` is an HTML `div`.
+//
+// Three rules of that section shape what is written here.
+//
+// End tags. Every element is written `<name ...></name>`, never `<name ... />`. 13.1.2.1
+// ("Start tags") lets a foreign element end its start tag with `/`, and 13.2.6.5 then pops
+// it at once. In HTML content the same `/` is ignored (13.2.5.40, self-closing start tag
+// state, and the non-void-html-element-start-tag-with-trailing-solidus error), so a
+// fragment that reaches a parser outside `<svg>` would leave the element open and swallow
+// what follows. An explicit end tag reads the same in both, and it is what 13.3
+// ("Serializing HTML fragments") writes for every element that is not a void HTML element.
+//
+// Names. The tokenizer lowercases every tag and attribute name (13.2.5.8, 13.2.5.33), and
+// 13.2.6.5 restores a fixed table of SVG tag names (`clipPath`, `linearGradient`,
+// `radialGradient`, `foreignObject`), 13.2.6.1 ("adjust SVG attributes") a fixed table of
+// attribute names (`viewBox`, `preserveAspectRatio`, `refX`, `markerWidth`, ...). Every
+// mixed-case name written here is in those tables and is written in its DOM spelling, so
+// the bytes are also what 13.3 serializes and what an XML parser reads.
+//
+// Text. Inside foreign content the tokenizer stays in the data state: `title`, `style` and
+// `script` are not RCDATA or raw text there (13.2.6.2 switches the tokenizer for HTML
+// elements only), and `<![CDATA[` opens a section (13.2.5.42). The text escaping of
+// `html.text` writes no `<`, so it holds in both.
+//
+// There is no `script`, `style`, `animate`, `animateMotion`, `animateTransform` or `set`
+// (an animation can set `href` or an event attribute from a value), no `image`, `feImage`
+// or filter, and no event attribute.
+/// Attributes whose value is one number: a coordinate or a length in user units, or a
+/// plain number.
+pub type Num = X | Y | X1 | Y1 | X2 | Y2 | Cx | Cy | R | Rx | Ry | Dx | Dy | Width | Height | Fx
+    | Fy | Fr | RefX | RefY | MarkerWidth | MarkerHeight | Offset | Opacity | FillOpacity
+    | StrokeOpacity | StopOpacity | StrokeWidth | StrokeMiterlimit | StrokeDashoffset | FontSize
+    | PathLength | TextLength
+
+/// A paint. `Named` is a color keyword (`steelblue`) and `Var` the custom property
+/// `var(--<name>)`. `ContextFill` and `ContextStroke` take the paint of the element a
+/// marker is drawn on. A gradient is named with `paint_server`.
+pub type Paint = NoPaint | CurrentColor | ContextFill | ContextStroke | Rgb(u8, u8, u8) | Named(
+    html.Name) | Var(html.Name)
+
+/// Attributes whose value is a paint.
+pub type PaintAttr = Fill | Stroke | StopColor
+
+pub type Linecap = Butt | Round | Square
+
+pub type Linejoin = Miter | Round | Bevel
+
+pub type FillRule = Nonzero | Evenodd
+
+pub type Anchor = Start | Middle | End
+
+pub type Baseline = Alphabetic | Middle | Central | Hanging | Ideographic | Mathematical | TextTop
+    | TextBottom
+
+pub type VectorEffect = NoEffect | NonScalingStroke
+
+/// Attributes that choose a coordinate system.
+pub type UnitsAttr = GradientUnits | ClipPathUnits
+
+pub type Units = UserSpaceOnUse | ObjectBoundingBox
+
+pub type MarkerUnits = StrokeWidth | UserSpaceOnUse
+
+pub type Spread = Pad | Reflect | Repeat
+
+/// How a marker turns: with the path, with the path and reversed at its start, or by a
+/// fixed angle in degrees.
+pub type Orient = Auto | AutoStartReverse | Angle(f64)
+
+pub type Align = NoAlign | XMinYMin | XMidYMin | XMaxYMin | XMinYMid | XMidYMid | XMaxYMid
+    | XMinYMax | XMidYMax | XMaxYMax
+
+pub type Fit = Meet | Slice
+
+/// Attributes that name a marker or a clip path by id, written `url(#<id>)`.
+pub type Ref = MarkerStart | MarkerMid | MarkerEnd | ClipPath
+
+/// Path data under construction: commands and numbers.
+pub opaque type Path {
+    out: Bytes
+}
+
+/// A transform list under construction.
+pub opaque type Transform {
+    out: Bytes,
+    some: bool
+}
+
+/// A list of numbers under construction: the points of a polyline or a dash pattern.
+pub opaque type Numbers {
+    out: Bytes,
+    some: bool
+}
+
+// ---------------------------------------------------------------------------------------
+// Numbers
+fn zeros(mut out: Bytes, n: u64) {
+    for _ in 0u64 .. n {
+        list.push(mut out, b'0')
+    }
+}
+
+fn copy_digits(mut out: Bytes, digits: Inline[u8, 64], from: u64, to: u64) {
+    for k in from .. to {
+        list.push(mut out, digits[k])
+    }
+}
+
+// The shortest decimal that reads back to `x`, never with an exponent, which is the SVG
+// number grammar without its optional exponent: `-2.5`, `0.1`, `1000000000000000000000`.
+// A value that is not finite is written `NaN`, `inf` or `-inf`.
+fn real(mut out: Bytes, x: f64) {
+    let bits = float.to_bits64(x)
+    let negative = bits >> 63 == 1
+    if (bits >> 52) & 0x7ff == 0x7ff {
+        if bits & 0xfffffffffffff != 0 {
+            list.append(mut out, b"NaN")
+        } else if negative {
+            list.append(mut out, b"-inf")
+        } else {
+            list.append(mut out, b"inf")
+        }
+        return
+    }
+    let (coefficient, power) = float.shortest64(x)
+    if negative && coefficient != 0 {
+        list.push(mut out, b'-')
+    }
+    let mut digits: Inline[u8, 64] =[0; 64]
+    let start = int.radix_digits(coefficient, 10, mut digits)
+    let count = 64 - start
+    if power >= 0 {
+        copy_digits(mut out, digits, start, 64)
+        let more: u64 = int.truncate(power)
+        zeros(mut out, more)
+        return
+    }
+    let places: u64 = int.truncate(int.wrapping_neg(power))
+    if count > places {
+        copy_digits(mut out, digits, start, 64 - places)
+        list.push(mut out, b'.')
+        copy_digits(mut out, digits, 64 - places, 64)
+    } else {
+        list.append(mut out, b"0.")
+        zeros(mut out, places - count)
+        copy_digits(mut out, digits, start, 64)
+    }
+}
+
+fn hex(n: u8) -> u8 {
+    if n < 10u8 {
+        b'0' + n
+    } else {
+        b'a' + (n - 10u8)
+    }
+}
+
+// ---------------------------------------------------------------------------------------
+// Attributes
+// Every attribute name and keyword below is the library's own text, so it is written as is.
+fn open(mut to: html.Attrs, key: String) -> Bytes {
+    let mut out = html.lend(mut to)
+    list.push(mut out, b' ')
+    list.append(mut out, string.as_bytes(key))
+    list.append(mut out, b"=\"")
+    out
+}
+
+fn shut(mut to: html.Attrs, take out: Bytes) {
+    let mut done = take out
+    list.push(mut done, b'"')
+    html.settle(mut to, take done)
+}
+
+fn pair(mut to: html.Attrs, key: String, word: String) {
+    let mut out = open(mut to, key)
+    list.append(mut out, string.as_bytes(word))
+    shut(mut to, take out)
+}
+
+fn num_name(which: Num) -> String {
+    match which {
+        X => "x",
+        Y => "y",
+        X1 => "x1",
+        Y1 => "y1",
+        X2 => "x2",
+        Y2 => "y2",
+        Cx => "cx",
+        Cy => "cy",
+        R => "r",
+        Rx => "rx",
+        Ry => "ry",
+        Dx => "dx",
+        Dy => "dy",
+        Width => "width",
+        Height => "height",
+        Fx => "fx",
+        Fy => "fy",
+        Fr => "fr",
+        RefX => "refX",
+        RefY => "refY",
+        MarkerWidth => "markerWidth",
+        MarkerHeight => "markerHeight",
+        Offset => "offset",
+        Opacity => "opacity",
+        FillOpacity => "fill-opacity",
+        StrokeOpacity => "stroke-opacity",
+        StopOpacity => "stop-opacity",
+        StrokeWidth => "stroke-width",
+        StrokeMiterlimit => "stroke-miterlimit",
+        StrokeDashoffset => "stroke-dashoffset",
+        FontSize => "font-size",
+        PathLength => "pathLength",
+        TextLength => "textLength",
+    }
+}
+
+/// Adds a number attribute: the shortest decimal that reads back to `x`, with no exponent.
+/// A value that is not finite is written `NaN`, `inf` or `-inf`, which a browser reads as
+/// an invalid value and ignores.
+pub fn num(mut to: html.Attrs, which: Num, x: f64) {
+    let mut out = open(mut to, num_name(which))
+    real(mut out, x)
+    shut(mut to, take out)
+}
+
+/// As `num`, followed by `%`: a length as a share of the viewport, or a gradient offset.
+pub fn percent(mut to: html.Attrs, which: Num, x: f64) {
+    let mut out = open(mut to, num_name(which))
+    real(mut out, x)
+    list.push(mut out, b'%')
+    shut(mut to, take out)
+}
+
+/// Adds `viewBox`: the user-space rectangle the viewport shows.
+pub fn view_box(mut to: html.Attrs, x: f64, y: f64, width: f64, height: f64) {
+    let mut out = open(mut to, "viewBox")
+    real(mut out, x)
+    list.push(mut out, b' ')
+    real(mut out, y)
+    list.push(mut out, b' ')
+    real(mut out, width)
+    list.push(mut out, b' ')
+    real(mut out, height)
+    shut(mut to, take out)
+}
+
+/// Adds `preserveAspectRatio`. `NoAlign` stretches the view box and writes `none`.
+pub fn preserve_aspect_ratio(mut to: html.Attrs, align: Align, fit: Fit) {
+    let word = match align {
+        NoAlign => {
+            pair(mut to, "preserveAspectRatio", "none")
+            return
+        },
+        XMinYMin => "xMinYMin",
+        XMidYMin => "xMidYMin",
+        XMaxYMin => "xMaxYMin",
+        XMinYMid => "xMinYMid",
+        XMidYMid => "xMidYMid",
+        XMaxYMid => "xMaxYMid",
+        XMinYMax => "xMinYMax",
+        XMidYMax => "xMidYMax",
+        XMaxYMax => "xMaxYMax",
+    }
+    let mut out = open(mut to, "preserveAspectRatio")
+    list.append(mut out, string.as_bytes(word))
+    match fit {
+        Meet => {
+            list.append(mut out, b" meet")
+        },
+        Slice => {
+            list.append(mut out, b" slice")
+        },
+    }
+    shut(mut to, take out)
+}
+
+fn paint_name(which: PaintAttr) -> String {
+    match which {
+        Fill => "fill",
+        Stroke => "stroke",
+        StopColor => "stop-color",
+    }
+}
+
+/// Adds `fill`, `stroke` or `stop-color`.
+pub fn paint(mut to: html.Attrs, which: PaintAttr, v: Paint) {
+    let mut out = open(mut to, paint_name(which))
+    match v {
+        NoPaint => {
+            list.append(mut out, b"none")
+        },
+        CurrentColor => {
+            list.append(mut out, b"currentColor")
+        },
+        ContextFill => {
+            list.append(mut out, b"context-fill")
+        },
+        ContextStroke => {
+            list.append(mut out, b"context-stroke")
+        },
+        Rgb(red, green, blue) => {
+            list.push(mut out, b'#')
+            list.push(mut out, hex(red >> 4))
+            list.push(mut out, hex(red & 0x0fu8))
+            list.push(mut out, hex(green >> 4))
+            list.push(mut out, hex(green & 0x0fu8))
+            list.push(mut out, hex(blue >> 4))
+            list.push(mut out, hex(blue & 0x0fu8))
+        },
+        Named(word) => {
+            html.spell(mut out, word)
+        },
+        Var(property) => {
+            list.append(mut out, b"var(--")
+            html.spell(mut out, property)
+            list.push(mut out, b')')
+        },
+    }
+    shut(mut to, take out)
+}
+
+fn url_id(mut to: html.Attrs, key: String, v: html.Id) {
+    let mut out = open(mut to, key)
+    list.append(mut out, b"url(#")
+    html.spell_id(mut out, v)
+    list.push(mut out, b')')
+    shut(mut to, take out)
+}
+
+/// Adds `fill`, `stroke` or `stop-color` as the gradient with that id, `url(#<id>)`.
+pub fn paint_server(mut to: html.Attrs, which: PaintAttr, v: html.Id) {
+    url_id(mut to, paint_name(which), v)
+}
+
+/// Adds `stroke-linecap`.
+pub fn linecap(mut to: html.Attrs, v: Linecap) {
+    let word = match v {
+        Butt => "butt",
+        Round => "round",
+        Square => "square",
+    }
+    pair(mut to, "stroke-linecap", word)
+}
+
+/// Adds `stroke-linejoin`.
+pub fn linejoin(mut to: html.Attrs, v: Linejoin) {
+    let word = match v {
+        Miter => "miter",
+        Round => "round",
+        Bevel => "bevel",
+    }
+    pair(mut to, "stroke-linejoin", word)
+}
+
+/// Adds `fill-rule`.
+pub fn fill_rule(mut to: html.Attrs, v: FillRule) {
+    let word = match v {
+        Nonzero => "nonzero",
+        Evenodd => "evenodd",
+    }
+    pair(mut to, "fill-rule", word)
+}
+
+/// Adds `text-anchor`.
+pub fn anchor(mut to: html.Attrs, v: Anchor) {
+    let word = match v {
+        Start => "start",
+        Middle => "middle",
+        End => "end",
+    }
+    pair(mut to, "text-anchor", word)
+}
+
+/// Adds `dominant-baseline`.
+pub fn baseline(mut to: html.Attrs, v: Baseline) {
+    let word = match v {
+        Alphabetic => "alphabetic",
+        Middle => "middle",
+        Central => "central",
+        Hanging => "hanging",
+        Ideographic => "ideographic",
+        Mathematical => "mathematical",
+        TextTop => "text-top",
+        TextBottom => "text-bottom",
+    }
+    pair(mut to, "dominant-baseline", word)
+}
+
+/// Adds `vector-effect`. `NonScalingStroke` keeps a stroke's width when the view box is
+/// scaled.
+pub fn vector_effect(mut to: html.Attrs, v: VectorEffect) {
+    let word = match v {
+        NoEffect => "none",
+        NonScalingStroke => "non-scaling-stroke",
+    }
+    pair(mut to, "vector-effect", word)
+}
+
+/// Adds `gradientUnits` or `clipPathUnits`.
+pub fn units(mut to: html.Attrs, which: UnitsAttr, v: Units) {
+    let key = match which {
+        GradientUnits => "gradientUnits",
+        ClipPathUnits => "clipPathUnits",
+    }
+    let word = match v {
+        UserSpaceOnUse => "userSpaceOnUse",
+        ObjectBoundingBox => "objectBoundingBox",
+    }
+    pair(mut to, key, word)
+}
+
+/// Adds `markerUnits`.
+pub fn marker_units(mut to: html.Attrs, v: MarkerUnits) {
+    let word = match v {
+        StrokeWidth => "strokeWidth",
+        UserSpaceOnUse => "userSpaceOnUse",
+    }
+    pair(mut to, "markerUnits", word)
+}
+
+/// Adds `spreadMethod` to a gradient.
+pub fn spread(mut to: html.Attrs, v: Spread) {
+    let word = match v {
+        Pad => "pad",
+        Reflect => "reflect",
+        Repeat => "repeat",
+    }
+    pair(mut to, "spreadMethod", word)
+}
+
+/// Adds `orient` to a marker.
+pub fn orient(mut to: html.Attrs, v: Orient) {
+    let mut out = open(mut to, "orient")
+    match v {
+        Auto => {
+            list.append(mut out, b"auto")
+        },
+        AutoStartReverse => {
+            list.append(mut out, b"auto-start-reverse")
+        },
+        Angle(degrees) => {
+            real(mut out, degrees)
+        },
+    }
+    shut(mut to, take out)
+}
+
+/// Adds `marker-start`, `marker-mid`, `marker-end` or `clip-path`, naming the element
+/// with that id as `url(#<id>)`.
+pub fn reference(mut to: html.Attrs, which: Ref, v: html.Id) {
+    let key = match which {
+        MarkerStart => "marker-start",
+        MarkerMid => "marker-mid",
+        MarkerEnd => "marker-end",
+        ClipPath => "clip-path",
+    }
+    url_id(mut to, key, v)
+}
+
+/// Adds `href` naming the element with that id in this document, `#<id>`, so a `use`
+/// needs no `String`. A URL goes through `html.href` and its `html.SafeUrl`.
+pub fn href_id(mut to: html.Attrs, v: html.Id) {
+    let mut out = open(mut to, "href")
+    list.push(mut out, b'#')
+    html.spell_id(mut out, v)
+    shut(mut to, take out)
+}
+
+// ---------------------------------------------------------------------------------------
+// Number lists
+fn listed(mut to: html.Attrs, key: String, build: scoped fn(mut Numbers)) {
+    let mut list_ = Numbers(out: open(mut to, key), some: false)
+    build(mut list_)
+    let Numbers(out: take out, some: _) = take list_
+    shut(mut to, take out)
+}
+
+/// Adds `points` to a `polyline` or a `polygon`, as the points `build` writes.
+pub fn points(mut to: html.Attrs, build: scoped fn(mut Numbers)) {
+    listed(mut to, "points", build)
+}
+
+/// Adds `stroke-dasharray`, as the lengths `build` writes.
+pub fn dasharray(mut to: html.Attrs, build: scoped fn(mut Numbers)) {
+    listed(mut to, "stroke-dasharray", build)
+}
+
+fn apart(mut into: Numbers) {
+    if into.some {
+        list.push(mut into.out, b' ')
+    }
+    into.some = true
+}
+
+/// Appends the point `x,y`.
+pub fn point(mut into: Numbers, x: f64, y: f64) {
+    apart(mut into)
+    real(mut into.out, x)
+    list.push(mut into.out, b',')
+    real(mut into.out, y)
+}
+
+/// Appends one number.
+pub fn number(mut into: Numbers, x: f64) {
+    apart(mut into)
+    real(mut into.out, x)
+}
+
+// ---------------------------------------------------------------------------------------
+// Path data
+/// Adds `d` to a `path`, as the commands `build` writes. Every command is absolute.
+pub fn d(mut to: html.Attrs, build: scoped fn(mut Path)) {
+    let mut data = Path(out: open(mut to, "d"))
+    build(mut data)
+    let Path(out: take out) = take data
+    shut(mut to, take out)
+}
+
+fn spaced(mut out: Bytes, x: f64) {
+    list.push(mut out, b' ')
+    real(mut out, x)
+}
+
+/// `M x y`: starts a subpath at a point.
+pub fn move_to(mut data: Path, x: f64, y: f64) {
+    list.push(mut data.out, b'M')
+    real(mut data.out, x)
+    spaced(mut data.out, y)
+}
+
+/// `L x y`: a straight line to a point.
+pub fn line_to(mut data: Path, x: f64, y: f64) {
+    list.push(mut data.out, b'L')
+    real(mut data.out, x)
+    spaced(mut data.out, y)
+}
+
+/// `C x1 y1 x2 y2 x y`: a cubic Bézier curve with two control points.
+pub fn curve_to(mut data: Path, x1: f64, y1: f64, x2: f64, y2: f64, x: f64, y: f64) {
+    list.push(mut data.out, b'C')
+    real(mut data.out, x1)
+    spaced(mut data.out, y1)
+    spaced(mut data.out, x2)
+    spaced(mut data.out, y2)
+    spaced(mut data.out, x)
+    spaced(mut data.out, y)
+}
+
+/// `Q x1 y1 x y`: a quadratic Bézier curve with one control point.
+pub fn quad_to(mut data: Path, x1: f64, y1: f64, x: f64, y: f64) {
+    list.push(mut data.out, b'Q')
+    real(mut data.out, x1)
+    spaced(mut data.out, y1)
+    spaced(mut data.out, x)
+    spaced(mut data.out, y)
+}
+
+/// `A rx ry rotation large sweep x y`: an elliptical arc. `large` takes the arc longer
+/// than half the ellipse, `sweep` the one drawn at increasing angles.
+pub fn arc_to(mut data: Path, rx: f64, ry: f64, rotation: f64, large: bool, sweep: bool, x: f64,
+    y: f64) {
+    list.push(mut data.out, b'A')
+    real(mut data.out, rx)
+    spaced(mut data.out, ry)
+    spaced(mut data.out, rotation)
+    if large {
+        list.append(mut data.out, b" 1")
+    } else {
+        list.append(mut data.out, b" 0")
+    }
+    if sweep {
+        list.append(mut data.out, b" 1")
+    } else {
+        list.append(mut data.out, b" 0")
+    }
+    spaced(mut data.out, x)
+    spaced(mut data.out, y)
+}
+
+/// `Z`: closes the subpath with a line to its start.
+pub fn close(mut data: Path) {
+    list.push(mut data.out, b'Z')
+}
+
+// ---------------------------------------------------------------------------------------
+// Transforms
+fn transformed(mut to: html.Attrs, key: String, build: scoped fn(mut Transform)) {
+    let mut steps_ = Transform(out: open(mut to, key), some: false)
+    build(mut steps_)
+    let Transform(out: take out, some: _) = take steps_
+    shut(mut to, take out)
+}
+
+/// Adds `transform`, as the steps `build` writes. The last step written applies first.
+pub fn transform(mut to: html.Attrs, build: scoped fn(mut Transform)) {
+    transformed(mut to, "transform", build)
+}
+
+/// Adds `gradientTransform` to a gradient.
+pub fn gradient_transform(mut to: html.Attrs, build: scoped fn(mut Transform)) {
+    transformed(mut to, "gradientTransform", build)
+}
+
+fn step(mut into: Transform, word: Bytes) {
+    if into.some {
+        list.push(mut into.out, b' ')
+    }
+    into.some = true
+    list.append(mut into.out, word)
+}
+
+/// `translate(x y)`.
+pub fn translate(mut into: Transform, x: f64, y: f64) {
+    step(mut into, b"translate(")
+    real(mut into.out, x)
+    spaced(mut into.out, y)
+    list.push(mut into.out, b')')
+}
+
+/// `scale(x y)`.
+pub fn scale(mut into: Transform, x: f64, y: f64) {
+    step(mut into, b"scale(")
+    real(mut into.out, x)
+    spaced(mut into.out, y)
+    list.push(mut into.out, b')')
+}
+
+/// `rotate(degrees)`, about the origin.
+pub fn rotate(mut into: Transform, degrees: f64) {
+    step(mut into, b"rotate(")
+    real(mut into.out, degrees)
+    list.push(mut into.out, b')')
+}
+
+/// `rotate(degrees cx cy)`, about a point.
+pub fn rotate_about(mut into: Transform, degrees: f64, cx: f64, cy: f64) {
+    step(mut into, b"rotate(")
+    real(mut into.out, degrees)
+    spaced(mut into.out, cx)
+    spaced(mut into.out, cy)
+    list.push(mut into.out, b')')
+}
+
+/// `matrix(a b c d e f)`.
+pub fn matrix(mut into: Transform, m: Inline[f64, 6]) {
+    step(mut into, b"matrix(")
+    real(mut into.out, m[0])
+    for k in 1u64 .. 6u64 {
+        spaced(mut into.out, m[k])
+    }
+    list.push(mut into.out, b')')
+}
+
+// ---------------------------------------------------------------------------------------
+// Elements
+/// `<svg>`: the SVG root, and a nested viewport inside one.
+pub fn svg(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "svg", attrs, children)
+}
+
+/// `<g>`.
+pub fn g(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "g", attrs, children)
+}
+
+/// `<defs>`.
+pub fn defs(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "defs", attrs, children)
+}
+
+/// `<symbol>`.
+pub fn symbol(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "symbol", attrs, children)
+}
+
+/// `<use>`. Name its target with `href_id`, or with `html.href` and an `html.SafeUrl`.
+pub fn use(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "use", attrs, children)
+}
+
+/// `<marker>`.
+pub fn marker(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "marker", attrs, children)
+}
+
+/// `<clipPath>`.
+pub fn clip_path(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "clipPath", attrs, children)
+}
+
+/// `<linearGradient>`.
+pub fn linear_gradient(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "linearGradient", attrs, children)
+}
+
+/// `<radialGradient>`.
+pub fn radial_gradient(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "radialGradient", attrs, children)
+}
+
+/// `<stop>`.
+pub fn stop(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "stop", attrs, children)
+}
+
+/// `<path>`.
+pub fn path(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "path", attrs, children)
+}
+
+/// `<line>`.
+pub fn line(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "line", attrs, children)
+}
+
+/// `<polyline>`.
+pub fn polyline(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "polyline", attrs, children)
+}
+
+/// `<polygon>`.
+pub fn polygon(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "polygon", attrs, children)
+}
+
+/// `<rect>`.
+pub fn rect(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "rect", attrs, children)
+}
+
+/// `<circle>`.
+pub fn circle(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "circle", attrs, children)
+}
+
+/// `<ellipse>`.
+pub fn ellipse(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "ellipse", attrs, children)
+}
+
+/// `<text>`. Its content is `html.text` and `tspan`.
+pub fn text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "text", attrs, children)
+}
+
+/// `<tspan>`.
+pub fn tspan(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "tspan", attrs, children)
+}
+
+/// `<title>` inside `svg`: the name of its parent, which a browser shows as a tooltip.
+/// Its content is HTML (13.2.6, an HTML integration point).
+pub fn title(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "title", attrs, children)
+}
+
+/// `<desc>`. Its content is HTML, as in `title`.
+pub fn desc(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "desc", attrs, children)
+}
+
+/// `<foreignObject>`. Its content is HTML, as in `title`: write it with `html.div` and
+/// the other HTML elements.
+pub fn foreign_object(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
+    mut html.Writer)) {
+    html.element(mut h, "foreignObject", attrs, children)
+}
+
+/// `<text>` holding `v` as its text.
+pub fn text_text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), v: String) {
+    html.element_text(mut h, "text", attrs, v)
+}
+
+/// `<tspan>` holding `v` as its text.
+pub fn tspan_text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), v: String) {
+    html.element_text(mut h, "tspan", attrs, v)
+}
+
+/// `<title>` holding `v` as its text.
+pub fn title_text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), v: String) {
+    html.element_text(mut h, "title", attrs, v)
+}
+
+/// `<desc>` holding `v` as its text.
+pub fn desc_text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), v: String) {
+    html.element_text(mut h, "desc", attrs, v)
+}

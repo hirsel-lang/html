@@ -107,7 +107,7 @@ fn signed(mut out: Bytes, n: i64) {
     }
 }
 
-fn spell(mut out: Bytes, n: Name) {
+pkg fn spell(mut out: Bytes, n: Name) {
     let size: u64 = int.widen(n.len)
     list.reserve(mut out, size)
     let _ = bytebuf.append_inline(mut out, n.raw, 0, size)
@@ -169,6 +169,21 @@ fn plugin_name(raw: Bytes) -> bool {
         b"animate") || claimed(raw, b"custom") || claimed(raw, b"persist") || claimed(raw,
         b"query") || claimed(raw, b"replace") || claimed(raw, b"scroll") || claimed(raw, b"view") ||
         claimed(raw, b"match") || claimed(raw, b"star") || claimed(raw, b"rocket")
+}
+
+pkg fn spell_id(mut out: Bytes, v: Id) {
+    list.append(mut out, string.as_bytes(v.raw))
+}
+
+// The buffer of the start tag being written, for a sibling module that writes one attribute
+// value into it. `settle` gives it back. Until then the tag holds an empty buffer, so
+// nothing written through `to` in between is kept.
+pkg fn lend(mut to: Attrs) -> Bytes {
+    replace(mut to.sink.out, list.new())
+}
+
+pkg fn settle(mut to: Attrs, take out: Bytes) {
+    to.sink.out = take out
 }
 
 /// Checks a static name. None: empty, longer than 48 bytes, or a byte outside
@@ -317,7 +332,7 @@ pub fn plain(mut to: Attrs) {}
 /// The content that adds nothing.
 pub fn empty(mut h: Writer) {}
 
-fn element(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), children: scoped fn(
+pkg fn element(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), children: scoped fn(
     mut Writer)) {
     list.push(mut h.sink.out, b'<')
     list.append(mut h.sink.out, string.as_bytes(tag))
@@ -331,7 +346,7 @@ fn element(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), children: sc
     list.push(mut h.sink.out, b'>')
 }
 
-fn element_text(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), v: String) {
+pkg fn element_text(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), v: String) {
     list.push(mut h.sink.out, b'<')
     list.append(mut h.sink.out, string.as_bytes(tag))
     let mut to = Attrs(sink: replace(mut h.sink, hollow()))

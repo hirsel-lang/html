@@ -126,6 +126,7 @@ is only ever made by this library's own writers.
 | Text | `String` | `&`, `<`, `>` as references, LF as `&#10;`, CR as `&#13;`, U+0000 as U+FFFD |
 | Attribute value | `String` | as text, and `"` as `&quot;` |
 | Number | `u64`, `i64` | decimal, straight into the buffer |
+| SVG number | `f64` | shortest decimal that reads back, no exponent, straight into the buffer |
 | Boolean attribute | `bool` | present or absent |
 | Enumerated attribute | an enum (`InputType`, `Method`, `Target`, ...) | its keyword |
 | Attribute or event name | `html.Name` from `html.name` | checked `[A-Za-z_][A-Za-z0-9_.-]*`, at most 48 bytes |
@@ -190,11 +191,97 @@ An expression that ends inside a string is refused.
 refuses a name Datastar would read as a plugin, so `data-on-click` cannot be reached
 through it.
 
+## SVG
+
+Inline SVG is the module `html.svg`, written into the same `html.Writer`:
+
+```hirsel
+const IMG: html.Name = option.unwrap(html.name("img"))
+
+fn spark(mut h: html.Writer, values: List[f64]) {
+    html.svg.svg(mut h, fn(mut a) {
+        html.svg.view_box(mut a, 0.0, 0.0, 100.0, 40.0)
+        html.role(mut a, IMG)
+    }, fn(mut c) {
+        html.svg.title_text(mut c, html.plain, "Latency, last runs")
+        html.svg.line(mut c, fn(mut a) {
+            html.svg.num(mut a, X1, 0.0)
+            html.svg.num(mut a, Y1, 40.0)
+            html.svg.num(mut a, X2, 100.0)
+            html.svg.num(mut a, Y2, 40.0)
+            html.svg.paint(mut a, Stroke, CurrentColor)
+        }, html.empty)
+        html.svg.polyline(mut c, fn(mut a) {
+            html.svg.points(mut a, fn(mut p) {
+                let mut x: f64 = 0.0
+                for v in values {
+                    html.svg.point(mut p, x, 40.0 - v)
+                    x += 10.0
+                }
+            })
+            html.svg.paint(mut a, Fill, NoPaint)
+            html.svg.paint(mut a, Stroke, Rgb(18, 113, 204))
+            html.svg.num(mut a, StrokeWidth, 1.5)
+        }, html.empty)
+    })
+}
+```
+
+```html
+<svg viewBox="0 0 100 40" role="img"><title>Latency, last runs</title><line x1="0" y1="40" x2="100" y2="40" stroke="currentColor"></line><polyline points="0,28 10,9.5 20,31.75" fill="none" stroke="#1271cc" stroke-width="1.5"></polyline></svg>
+```
+
+Elements, each `html.svg.<name>(mut h, attrs, children)`: `svg`, `g`, `defs`, `symbol`,
+`use`, `marker`, `clip_path`, `linear_gradient`, `radial_gradient`, `stop`, `path`, `line`,
+`polyline`, `polygon`, `rect`, `circle`, `ellipse`, `text`, `tspan`, `title`, `desc` and
+`foreign_object`. `text`, `tspan`, `title` and `desc` also have a `_text` form. A link
+inside a drawing is `html.a`, which is an SVG `a` there, and its `href` is an
+`html.SafeUrl` as everywhere else. `html.class`, `html.set_id`, `html.data`, `html.aria`,
+`html.role` and `html.style` work on SVG elements unchanged.
+
+Attributes:
+
+| Call | Writes |
+|---|---|
+| `num(which, x)`, `percent(which, x)` | `x`, `y`, `x1`, `y1`, `x2`, `y2`, `cx`, `cy`, `r`, `rx`, `ry`, `dx`, `dy`, `width`, `height`, `fx`, `fy`, `fr`, `refX`, `refY`, `markerWidth`, `markerHeight`, `offset`, `opacity`, `fill-opacity`, `stroke-opacity`, `stop-opacity`, `stroke-width`, `stroke-miterlimit`, `stroke-dashoffset`, `font-size`, `pathLength`, `textLength` |
+| `view_box`, `preserve_aspect_ratio` | `viewBox`, `preserveAspectRatio` |
+| `d` with `move_to`, `line_to`, `curve_to`, `quad_to`, `arc_to`, `close` | path data, absolute commands |
+| `points`, `dasharray` with `point`, `number` | `points`, `stroke-dasharray` |
+| `transform`, `gradient_transform` with `translate`, `scale`, `rotate`, `rotate_about`, `matrix` | `transform`, `gradientTransform` |
+| `paint(which, v)`, `paint_server(which, id)` | `fill`, `stroke`, `stop-color` |
+| `reference(which, id)` | `marker-start`, `marker-mid`, `marker-end`, `clip-path` as `url(#id)` |
+| `href_id(id)` | `href="#id"` |
+| `linecap`, `linejoin`, `fill_rule`, `anchor`, `baseline`, `vector_effect`, `units`, `marker_units`, `spread`, `orient` | `stroke-linecap`, `stroke-linejoin`, `fill-rule`, `text-anchor`, `dominant-baseline`, `vector-effect`, `gradientUnits`, `clipPathUnits`, `markerUnits`, `spreadMethod`, `orient` |
+
+A number is an `f64`, written straight into the buffer as the shortest decimal that reads
+back to it, with no exponent: `-2.5`, `0.1`, `1000000000000000000000`. A paint is `none`,
+`currentColor`, `Rgb`, a color keyword or a custom property held in an `html.Name`, or a
+gradient named by an `html.Id`. No attribute of this module takes a `String`, so none can
+hold `url(` or `javascript:` from a value.
+
+What is written follows the foreign content rules of the HTML Standard:
+
+- **End tags.** Every element is written `<path ...></path>`, never `<path ... />`. A
+  parser honours `/>` inside `<svg>` only (13.2.6.5); anywhere else it ignores the `/`
+  and the element stays open (13.2.5.40). An explicit end tag reads the same in both, and
+  it is what the fragment serialization algorithm writes (13.3).
+- **Names.** `viewBox`, `clipPath`, `linearGradient`, `foreignObject`, `refX` and the
+  other mixed-case names are written in the spelling the parser restores them to
+  (13.2.6.5 for elements, 13.2.6.1 "adjust SVG attributes"), so the same bytes also read
+  correctly as XML.
+- **Text.** `title` and `text` hold ordinary escaped text. Inside `<svg>` a `title` is
+  not RCDATA (13.2.6.2), and `html.text` writes no `<`, so no CDATA section can start.
+- **HTML inside.** The content of `foreign_object`, `title` and `desc` is HTML again (an
+  HTML integration point, 13.2.6): write it with `html.div` and the rest.
+
 ## What has no API
 
 - Event handler attributes (`onclick` and the rest), `srcdoc`, `http-equiv`.
-- `<object>`, `<embed>`, `<base>`, `<applet>`, `<frame>`, `<math>`, `<svg>`, `<template>`,
+- `<object>`, `<embed>`, `<base>`, `<applet>`, `<frame>`, `<math>`, `<template>`,
   `<noscript>`, `<plaintext>`.
+- In SVG: `<script>`, `<style>`, `<animate>`, `<animateMotion>`, `<animateTransform>` and
+  `<set>` (an animation can set `href` or an event attribute from a value), `<image>`,
+  `<feImage>` and filters, and `xlink:href`.
 - Raw markup from a `String`. There is no `raw`.
 - `data-attr` and JSON signal attributes, which set other attributes from data.
 - A tag or an attribute name from an unchecked string.
@@ -220,6 +307,14 @@ and numbers, and is refused when it holds `url(`, `@import`, `expression(`, `<` 
 - **Nesting is not checked.** `html.p` inside `html.p`, or a `div` in a `head`, is written
   as asked and a parser will move it. This changes layout, not what is text and what is
   code.
+- **An HTML element inside SVG ends the drawing.** `html.div`, `html.p`, `html.span` and
+  the other elements a parser breaks out of foreign content for (13.2.6.5) belong inside
+  `html.svg.foreign_object`. Written directly inside `html.svg.g` they close the `<svg>`
+  and are laid out as HTML after it. This changes layout, not what is text and what is
+  code.
+- **An SVG number that is not finite is written, not refused.** NaN and the infinities
+  are written `NaN`, `inf` and `-inf`. A browser reads the attribute as invalid and
+  ignores it.
 - **Duplicate attributes are not checked.** A parser keeps the first. `html.iframe` writes
   `src` first for that reason.
 - **The Datastar plugin list is a snapshot of Datastar 1.** `html.data` refuses the names
@@ -231,11 +326,13 @@ and numbers, and is refused when it holds `url(`, `@import`, `expression(`, `<` 
 
 ## Laws
 
-`hirsel test .` runs five laws in `laws.hirsel`. Their oracles are written in the law file
+`hirsel test .` runs six laws in `laws.hirsel`. Their oracles are written in the law file
 from the specifications, not taken from the library.
 
 1. A payload in any context changes no tag and no attribute name, and decodes to itself.
-   The oracle is an HTML tokenizer written from the WHATWG states.
+   The oracle is an HTML tokenizer written from the WHATWG states, with the tree
+   builder's rules for foreign content, so a payload inside `<svg>` is read as a browser
+   reads it there.
 2. A value in an expression stays one string literal that denotes the value. The oracle is
    a string literal scanner written from ECMA-262.
 3. A `SafeUrl` has an allowed scheme as a browser reads it and as `std.uri` reads it, and
@@ -243,6 +340,10 @@ from the specifications, not taken from the library.
    another part. A hand-written list of `javascript:` spellings is refused.
 4. No render writes CR or LF.
 5. A table of exact bytes derived by hand, one row per escaping rule and per refusal.
+6. A document built from a seeded SVG tree reads back as the same elements in the same
+   namespaces with the same attributes and values, and every name is already in the case
+   the parser gives it. The oracle is the same tokenizer and tree builder; the expected
+   names and numbers are written out in the law.
 
 Laws 1 to 4 run over an injection corpus and over seeded random payloads.
 

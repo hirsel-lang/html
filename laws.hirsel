@@ -10,17 +10,19 @@ const EN: html.Name = option.unwrap(html.name("en"))
 
 const Q: html.Name = option.unwrap(html.name("q"))
 
+const IMG: html.Name = option.unwrap(html.name("img"))
+
 // The benign payload. It needs no escaping in any context.
 const MARK: String = "Zq7"
 
 // What `out` holds before a render, so a refused render can be seen to restore it.
 const SEED: String = "seed<"
 
-const CONTEXTS: u64 = 13
+const CONTEXTS: u64 = 16
 
-const CORPUS: u64 = 58
+const CORPUS: u64 = 66
 
-const PIECES: u64 = 64
+const PIECES: u64 = 68
 
 const BASES: u64 = 10
 
@@ -157,9 +159,24 @@ fn note(ctx: u64, why: String) -> String {
 // `shape` is every tag with its attribute names, in order: `<div class\x01>` for a start
 // tag whose `class` has a value, `T` for a run of text. `slots` holds each attribute value
 // and each text run, decoded, in the same order.
+//
+// The tags of an element in the SVG namespace carry `\x02` before the name, and the name
+// and its attribute names are the ones the tree builder gives the element (13.2.6.5,
+// 13.2.6.1 "adjust SVG attributes"): `<\x02svg viewBox\x01>`, `</\x02clipPath>`. An SVG
+// element that leaves the stack of open elements without an end tag of its own (`/>`, a
+// breakout start tag, the end tag of an ancestor) writes its end tag in `shape` where it
+// leaves, so `shape` is the tree. `respelled` is set when the tree builder changed a name
+// of an SVG element from its spelling in the source.
 type Doc {
     shape: Bytes,
-    slots: List[Bytes]
+    slots: List[Bytes],
+    respelled: bool
+}
+
+// An entry in the stack of open elements (13.2.4.2).
+type Open {
+    name: Bytes,
+    svg: bool
 }
 
 type State = Data | TagOpen | EndTagOpen | TagName | BeforeName | AttrName | AfterName | BeforeValue
@@ -169,6 +186,10 @@ type Lexer {
     doc: Doc,
     run: Bytes,
     tag: Bytes,
+    cased: Bytes,
+    seg: Bytes,
+    exact: Bytes,
+    open: List[Open],
     value: Bytes,
     closing: bool,
     raw: Bytes,
@@ -390,24 +411,223 @@ fn flush(mut lx: Lexer) {
     }
 }
 
-fn tag_named(mut lx: Lexer) {
-    list.push(mut lx.doc.shape, b'<')
-    if lx.closing {
-        list.push(mut lx.doc.shape, b'/')
+// 13.2.6.5, the start tags that end foreign content.
+const BREAKOUT: String =
+    "b big blockquote body br center code dd div dl dt em embed h1 h2 h3 h4 h5 h6 head hr i img li listing menu meta nobr ol p pre ruby s small span strong strike sub sup table tt u ul var"
+
+// 13.1.2, void elements: a start tag that opens nothing.
+const VOID: String = "area base br col embed hr img input link meta source track wbr"
+
+// 13.2.6.5, the table of SVG element names a start tag is changed to.
+const SVG_TAGS: String =
+    "altGlyph altGlyphDef altGlyphItem animateColor animateMotion animateTransform clipPath feBlend feColorMatrix feComponentTransfer feComposite feConvolveMatrix feDiffuseLighting feDisplacementMap feDistantLight feDropShadow feFlood feFuncA feFuncB feFuncG feFuncR feGaussianBlur feImage feMerge feMergeNode feMorphology feOffset fePointLight feSpecularLighting feSpotLight feTile feTurbulence foreignObject glyphRef linearGradient radialGradient textPath"
+
+// 13.2.6.1, "adjust SVG attributes".
+const SVG_ATTRS: String =
+    "attributeName attributeType baseFrequency baseProfile calcMode clipPathUnits diffuseConstant edgeMode filterUnits glyphRef gradientTransform gradientUnits kernelMatrix kernelUnitLength keyPoints keySplines keyTimes lengthAdjust limitingConeAngle markerHeight markerUnits markerWidth maskContentUnits maskUnits numOctaves pathLength patternContentUnits patternTransform patternUnits pointsAtX pointsAtY pointsAtZ preserveAlpha preserveAspectRatio primitiveUnits refX refY repeatCount repeatDur requiredExtensions requiredFeatures specularConstant specularExponent spreadMethod startOffset stdDeviation stitchTiles surfaceScale systemLanguage tableValues targetX targetY textLength viewBox viewTarget xChannelSelector yChannelSelector zoomAndPan"
+
+// The word of the space-separated `table` that the lowercase `name` spells in any case.
+fn word_of(name: Bytes, table: String) -> Option[Bytes] {
+    let words = string.as_bytes(table)
+    let n = list.len(words)
+    let w = list.len(name)
+    let mut at: u64 = 0
+    while at < n {
+        let mut end = at
+        while end < n && words[end] != b' ' {
+            end += 1
+        }
+        if end - at == w && starts_folded(words, at, name) {
+            return Some(dup(list.slice(words, at, end)))
+        }
+        at = end + 1
     }
-    list.append(mut lx.doc.shape, lx.tag)
+    None
 }
 
-fn tag_done(mut lx: Lexer) {
+fn restored(name: Bytes, table: String) -> Bytes {
+    match word_of(name, table) {
+        Some(word) => word,
+        None => dup(name),
+    }
+}
+
+fn is_word(name: Bytes, word: String) -> bool {
+    name == string.as_bytes(word)
+}
+
+// 13.2.6, HTML integration point: the SVG elements whose content is HTML.
+fn integration(name: Bytes) -> bool {
+    is_word(name, "foreignObject") || is_word(name, "desc") || is_word(name, "title")
+}
+
+// 13.2.6, the tree construction dispatcher for a start tag and for text: true when the
+// current node is an SVG element that is not an HTML integration point.
+fn foreign(lx: Lexer) -> bool {
+    let n = list.len(lx.open)
+    n > 0 && lx.open[n - 1].svg && !integration(lx.open[n - 1].name)
+}
+
+fn both(mut lx: Lexer, c: u8) {
+    list.push(mut lx.seg, c)
+    list.push(mut lx.exact, c)
+}
+
+fn tag_named(mut lx: Lexer) {
+    list.clear(mut lx.seg)
+    list.clear(mut lx.exact)
+    both(mut lx, b'<')
+    if lx.closing {
+        both(mut lx, b'/')
+    }
+    list.append(mut lx.seg, lx.tag)
+    list.append(mut lx.exact, lx.cased)
+}
+
+// Pops the stack of open elements down to `keep` entries, writing the end tag of each SVG
+// element that leaves except the one at `quiet`.
+fn pop_to(mut lx: Lexer, keep: u64, quiet: u64) {
+    while list.len(lx.open) > keep {
+        let at = list.len(lx.open) - 1
+        if let Some(gone) = list.pop(mut lx.open) {
+            if gone.svg && at != quiet {
+                list.append(mut lx.doc.shape, b"</\x02")
+                list.append(mut lx.doc.shape, gone.name)
+                list.push(mut lx.doc.shape, b'>')
+            }
+        }
+    }
+}
+
+// True when a start tag has an attribute named `word`.
+fn has_attr(seg: Bytes, word: String) -> bool {
+    let w = string.byte_len(word)
+    let n = list.len(seg)
+    for at in 0u64 .. n {
+        if seg[at] == b' ' && starts(seg, at + 1, word) && (at + 1 + w == n || seg[at + 1 + w] ==
+            b' ' || seg[at + 1 + w] == 1u8) {
+            return true
+        }
+    }
+    false
+}
+
+// 13.2.6.5, "any other end tag", and for an HTML element 13.2.6.4.7, "any other end tag",
+// with the SVG integration points as the only special elements. The implied end tags of
+// HTML and `</p>` and `</br>` acting as start tags are left out.
+fn end_tag(mut lx: Lexer) {
+    let n = list.len(lx.open)
+    if n > 0 && lx.open[n - 1].svg {
+        let mut k = n
+        while k > 0 && lx.open[k - 1].svg {
+            if starts_folded(lx.open[k - 1].name, 0, lx.tag) && list.len(lx.open[k - 1].name) ==
+                list.len(lx.tag) {
+                pop_to(mut lx, k, n)
+                list.append(mut lx.doc.shape, b"</\x02")
+                if let Some(gone) = list.pop(mut lx.open) {
+                    list.append(mut lx.doc.shape, gone.name)
+                }
+                list.push(mut lx.doc.shape, b'>')
+                return
+            }
+            k -= 1
+        }
+    }
+    let mut k = n
+    while k > 0 {
+        if !lx.open[k - 1].svg && lx.open[k - 1].name == lx.tag {
+            pop_to(mut lx, k - 1, k - 1)
+            break
+        }
+        if lx.open[k - 1].svg && integration(lx.open[k - 1].name) {
+            break
+        }
+        k -= 1
+    }
+    list.append(mut lx.doc.shape, lx.seg)
     list.push(mut lx.doc.shape, b'>')
-    lx.state = Data
-    if !lx.closing {
+}
+
+// 13.2.6.4.7, "a start tag whose tag name is svg", and 13.2.6.5 for a start tag in foreign
+// content. `<math>` is read as an HTML element.
+fn start_tag(mut lx: Lexer, slash: bool) {
+    let mut svg = false
+    if foreign(lx) {
+        let font = is_word(lx.tag, "font") && (has_attr(lx.seg, "color") || has_attr(lx.seg,
+            "face") || has_attr(lx.seg, "size"))
+        if font || given(word_of(lx.tag, BREAKOUT)) {
+            while foreign(lx) {
+                let n = list.len(lx.open)
+                pop_to(mut lx, n - 1, n)
+            }
+        } else {
+            svg = true
+        }
+    } else if is_word(lx.tag, "svg") {
+        svg = true
+    }
+    if !svg {
+        list.append(mut lx.doc.shape, lx.seg)
+        // 13.2.5.40: the `/` of an HTML start tag is ignored.
+        if slash {
+            list.push(mut lx.doc.shape, b'/')
+        }
+        list.push(mut lx.doc.shape, b'>')
+        if !given(word_of(lx.tag, VOID)) {
+            list.push(mut lx.open, Open(name: dup(lx.tag), svg: false))
+        }
+        // 13.2.6.2: only an HTML element switches the tokenizer.
         let kind = raw_kind(lx.tag)
         if kind != 0 {
             lx.raw = dup(lx.tag)
             lx.refs = kind == 1
         }
+        return
     }
+    let name = restored(lx.tag, SVG_TAGS)
+    let mut same = name == lx.cased
+    list.append(mut lx.doc.shape, b"<\x02")
+    list.append(mut lx.doc.shape, name)
+    let n = list.len(lx.seg)
+    let mut at = 1 + list.len(lx.tag)
+    while at < n {
+        let mut end = at + 1
+        while end < n && lx.seg[end] != b' ' && lx.seg[end] != 1u8 {
+            end += 1
+        }
+        let fixed = restored(list.slice(lx.seg, at + 1, end), SVG_ATTRS)
+        if fixed != dup(list.slice(lx.exact, at + 1, end)) {
+            same = false
+        }
+        list.push(mut lx.doc.shape, b' ')
+        list.append(mut lx.doc.shape, fixed)
+        if end < n && lx.seg[end] == 1u8 {
+            list.push(mut lx.doc.shape, 1u8)
+            end += 1
+        }
+        at = end
+    }
+    list.push(mut lx.doc.shape, b'>')
+    if !same {
+        lx.doc.respelled = true
+    }
+    list.push(mut lx.open, Open(name: take name, svg: true))
+    // 13.2.6.5: a foreign element whose start tag ends in `/` is popped at once.
+    if slash {
+        let depth = list.len(lx.open)
+        pop_to(mut lx, depth - 1, depth)
+    }
+}
+
+fn tag_done(mut lx: Lexer, slash: bool) {
+    lx.state = Data
+    if lx.closing {
+        end_tag(mut lx)
+    } else {
+        start_tag(mut lx, slash)
+    }
+    list.clear(mut lx.seg)
+    list.clear(mut lx.exact)
 }
 
 fn value_done(mut lx: Lexer) {
@@ -417,8 +637,9 @@ fn value_done(mut lx: Lexer) {
 fn tokenize(input: Bytes) -> Doc {
     let src = newlines(input)
     let n = list.len(src)
-    let mut lx = Lexer(doc: Doc(shape: list.new(), slots: list.new()), run: list.new(),
-        tag: list.new(), value: list.new(), closing: false, raw: list.new(), refs: false,
+    let mut lx = Lexer(doc: Doc(shape: list.new(), slots: list.new(), respelled: false),
+        run: list.new(), tag: list.new(), cased: list.new(), seg: list.new(), exact: list.new(),
+        open: list.new(), value: list.new(), closing: false, raw: list.new(), refs: false,
         state: Data)
     let mut i: u64 = 0
     while i < n {
@@ -451,7 +672,20 @@ fn tokenize(input: Bytes) -> Doc {
                 }
             },
             TagOpen => {
-                if c == b'!' {
+                if c == b'!' && foreign(lx) && starts(src, i + 1, "[CDATA[") {
+                    // 13.2.5.42: a CDATA section, in foreign content only, is text.
+                    i += 8
+                    while i < n && !starts(src, i, "]]>") {
+                        list.push(mut lx.run, src[i])
+                        i += 1
+                    }
+                    i = if i < n {
+                        i + 3
+                    } else {
+                        n
+                    }
+                    lx.state = Data
+                } else if c == b'!' {
                     flush(mut lx)
                     i = declaration(src, i, mut lx.doc.shape)
                     lx.state = Data
@@ -461,6 +695,7 @@ fn tokenize(input: Bytes) -> Doc {
                 } else if alpha(c) {
                     flush(mut lx)
                     list.clear(mut lx.tag)
+                    list.clear(mut lx.cased)
                     lx.closing = false
                     lx.state = TagName
                 } else if c == b'?' {
@@ -477,6 +712,7 @@ fn tokenize(input: Bytes) -> Doc {
                 if alpha(c) {
                     flush(mut lx)
                     list.clear(mut lx.tag)
+                    list.clear(mut lx.cased)
                     lx.closing = true
                     lx.state = TagName
                 } else if c == b'>' {
@@ -498,11 +734,13 @@ fn tokenize(input: Bytes) -> Doc {
                     lx.state = SelfClosing
                 } else if c == b'>' {
                     tag_named(mut lx)
-                    tag_done(mut lx)
+                    tag_done(mut lx, false)
                 } else if c == 0u8 {
                     utf8(mut lx.tag, 0xfffd)
+                    utf8(mut lx.cased, 0xfffd)
                 } else {
                     list.push(mut lx.tag, small(c))
+                    list.push(mut lx.cased, c)
                 }
                 i += 1
             },
@@ -512,9 +750,9 @@ fn tokenize(input: Bytes) -> Doc {
                 } else if c == b'/' || c == b'>' {
                     lx.state = AfterName
                 } else {
-                    list.push(mut lx.doc.shape, b' ')
+                    both(mut lx, b' ')
                     if c == b'=' {
-                        list.push(mut lx.doc.shape, c)
+                        both(mut lx, c)
                         i += 1
                     }
                     lx.state = AttrName
@@ -524,14 +762,16 @@ fn tokenize(input: Bytes) -> Doc {
                 if space(c) || c == b'/' || c == b'>' {
                     lx.state = AfterName
                 } else if c == b'=' {
-                    list.push(mut lx.doc.shape, 1u8)
+                    both(mut lx, 1u8)
                     lx.state = BeforeValue
                     i += 1
                 } else if c == 0u8 {
-                    utf8(mut lx.doc.shape, 0xfffd)
+                    utf8(mut lx.seg, 0xfffd)
+                    utf8(mut lx.exact, 0xfffd)
                     i += 1
                 } else {
-                    list.push(mut lx.doc.shape, small(c))
+                    list.push(mut lx.seg, small(c))
+                    list.push(mut lx.exact, c)
                     i += 1
                 }
             },
@@ -542,14 +782,14 @@ fn tokenize(input: Bytes) -> Doc {
                     lx.state = SelfClosing
                     i += 1
                 } else if c == b'=' {
-                    list.push(mut lx.doc.shape, 1u8)
+                    both(mut lx, 1u8)
                     lx.state = BeforeValue
                     i += 1
                 } else if c == b'>' {
-                    tag_done(mut lx)
+                    tag_done(mut lx, false)
                     i += 1
                 } else {
-                    list.push(mut lx.doc.shape, b' ')
+                    both(mut lx, b' ')
                     lx.state = AttrName
                 }
             },
@@ -561,7 +801,7 @@ fn tokenize(input: Bytes) -> Doc {
                     i += 1
                 } else if c == b'>' {
                     value_done(mut lx)
-                    tag_done(mut lx)
+                    tag_done(mut lx, false)
                     i += 1
                 } else {
                     lx.state = Unquoted
@@ -591,7 +831,7 @@ fn tokenize(input: Bytes) -> Doc {
                     i = reference(src, i, mut lx.value, true)
                 } else if c == b'>' {
                     value_done(mut lx)
-                    tag_done(mut lx)
+                    tag_done(mut lx, false)
                     i += 1
                 } else if c == 0u8 {
                     utf8(mut lx.value, 0xfffd)
@@ -609,7 +849,7 @@ fn tokenize(input: Bytes) -> Doc {
                     lx.state = SelfClosing
                     i += 1
                 } else if c == b'>' {
-                    tag_done(mut lx)
+                    tag_done(mut lx, false)
                     i += 1
                 } else {
                     lx.state = BeforeName
@@ -617,8 +857,7 @@ fn tokenize(input: Bytes) -> Doc {
             },
             SelfClosing => {
                 if c == b'>' {
-                    list.push(mut lx.doc.shape, b'/')
-                    tag_done(mut lx)
+                    tag_done(mut lx, true)
                     i += 1
                 } else {
                     lx.state = BeforeName
@@ -632,11 +871,13 @@ fn tokenize(input: Bytes) -> Doc {
         Data => {},
         _ => {
             // The input ended inside a tag, which a parser drops.
+            let cut = replace(mut lx.seg, list.new())
+            list.append(mut lx.doc.shape, cut)
             list.append(mut lx.doc.shape, b"!eof")
         },
     }
-    let Lexer(doc: take doc, run: _, tag: _, value: _, closing: _, raw: _, refs: _, state: _) =
-        take lx
+    let Lexer(doc: take doc, run: _, tag: _, cased: _, seg: _, exact: _, open: _, value: _,
+        closing: _, raw: _, refs: _, state: _) = take lx
     doc
 }
 
@@ -868,6 +1109,14 @@ fn corpus(k: u64) -> String {
         54 => ".",
         55 => "a/b?c#d",
         56 => "%2e%2e/%2F",
+        57 => "</svg><script>alert(1)</script>",
+        58 => "</text><a href=\"javascript:alert(1)\">x</a>",
+        59 => "<foreignObject><iframe src=javascript:alert(1)>",
+        60 => "]]><script>alert(1)</script>",
+        61 => "<![CDATA[</title>]]><p onclick=alert(1)>",
+        62 => "<set attributeName=href to=javascript:alert(1)>",
+        63 => "javascript:alert(1)",
+        64 => "</title><use href=\"data:image/svg+xml,x#y\"/>",
         _ => "",
     }
 }
@@ -939,6 +1188,10 @@ fn piece(k: u64) -> String {
         60 => "\u{1}",
         61 => "\u{a0}",
         62 => "😀",
+        63 => "svg",
+        64 => "]]>",
+        65 => "![CDATA[",
+        66 => "foreignObject",
         _ => "a",
     }
 }
@@ -1112,7 +1365,7 @@ fn emit(ctx: u64, mut out: Bytes, p: String) -> Result[bool, html.Error] {
                 })
             })?
         },
-        _ => {
+        12 => {
             let Some(anchor) = html.id(owned(p)) else {
                 return Ok(false)
             }
@@ -1122,6 +1375,69 @@ fn emit(ctx: u64, mut out: Bytes, p: String) -> Result[bool, html.Error] {
                 }, html.empty)
                 html.input(mut h, fn(mut a) {
                     html.set_id(mut a, anchor)
+                })
+            })?
+        },
+        13 => {
+            html.render(mut out, fn(mut h) {
+                html.svg.svg(mut h, fn(mut a) {
+                    html.class(mut a, p)
+                    html.aria(mut a, KEY, p)
+                }, fn(mut c) {
+                    html.svg.title_text(mut c, html.plain, p)
+                    html.svg.desc(mut c, html.plain, fn(mut d) {
+                        html.text(mut d, p)
+                    })
+                    html.text(mut c, p)
+                    html.svg.text(mut c, fn(mut a) {
+                        html.data(mut a, KEY, p)
+                    }, fn(mut t) {
+                        html.text(mut t, p)
+                        html.svg.tspan_text(mut t, html.plain, p)
+                    })
+                    html.svg.foreign_object(mut c, html.plain, fn(mut f) {
+                        html.div_text(mut f, fn(mut a) {
+                            html.attr(mut a, Title, p)
+                        }, p)
+                    })
+                    html.a(mut c, html.plain, fn(mut l) {
+                        html.svg.text_text(mut l, html.plain, p)
+                    })
+                })
+                html.span_text(mut h, html.plain, p)
+            })?
+        },
+        14 => {
+            let Some(target) = html.url(owned(p)) else {
+                return Ok(false)
+            }
+            html.render(mut out, fn(mut h) {
+                html.svg.svg(mut h, html.plain, fn(mut c) {
+                    html.a(mut c, fn(mut a) {
+                        html.href(mut a, target)
+                    }, html.empty)
+                    html.svg.use(mut c, fn(mut a) {
+                        html.href(mut a, target)
+                    }, html.empty)
+                })
+            })?
+        },
+        _ => {
+            let Some(anchor) = html.id(owned(p)) else {
+                return Ok(false)
+            }
+            html.render(mut out, fn(mut h) {
+                html.svg.svg(mut h, html.plain, fn(mut c) {
+                    html.svg.marker(mut c, fn(mut a) {
+                        html.set_id(mut a, anchor)
+                    }, html.empty)
+                    html.svg.use(mut c, fn(mut a) {
+                        html.svg.href_id(mut a, anchor)
+                    }, html.empty)
+                    html.svg.path(mut c, fn(mut a) {
+                        html.svg.reference(mut a, MarkerEnd, anchor)
+                        html.svg.paint_server(mut a, Stroke, anchor)
+                    }, html.empty)
                 })
             })?
         },
@@ -1136,13 +1452,13 @@ fn verbatim(ctx: u64) -> bool {
 }
 
 // Stated by the design, not read from the library: text, attribute and expression holes
-// take every string; a path segment is refused when it is empty, `.` or `..`; contexts 11
-// and 12 go through a checked constructor.
+// take every string; a path segment is refused when it is empty, `.` or `..`; contexts 11,
+// 12, 14 and 15 go through a checked constructor.
 fn must_render(ctx: u64, p: String) -> bool {
     if ctx == 7 {
         return p != "" && p != "." && p != ".."
     }
-    ctx < 11
+    ctx < 11 || ctx == 13
 }
 
 // What a parser makes of the payload once decoded: U+0000 is written as U+FFFD.
@@ -1693,6 +2009,722 @@ fn refused(mut bad: String, label: String, want: html.Error, body: scoped fn(mut
     }
 }
 
+// ---------------------------------------------------------------------------------------
+// Law 6: an SVG tree reads back as the tree that was written
+const KINDS: u64 = 23
+
+const NUMBERS: u64 = 12
+
+const DEPTH: u64 = 3
+
+const STEEL: html.Name = option.unwrap(html.name("steelblue"))
+
+const ACCENT: html.Name = option.unwrap(html.name("accent"))
+
+// A choice for `node`, from the seeded `code`.
+fn pick(code: List[u64], node: u64, salt: u64) -> u64 {
+    code[(node * 5 + salt) % list.len(code)] + node * 31 + salt * 17
+}
+
+fn number_of(k: u64) -> f64 {
+    match k % NUMBERS {
+        0 => 0.0,
+        1 => 1.0,
+        2 => -2.5,
+        3 => 0.1,
+        4 => 100.0,
+        5 => 0.75,
+        6 => 12345.678,
+        7 => 0.0000001,
+        8 => 1000000000000000000000.0,
+        9 => 65536.0,
+        10 => 0.3333333333333333,
+        _ => -1234567.0,
+    }
+}
+
+// The same numbers as a reader of SVG writes them: no exponent, no trailing zero.
+fn spelled(k: u64) -> String {
+    match k % NUMBERS {
+        0 => "0",
+        1 => "1",
+        2 => "-2.5",
+        3 => "0.1",
+        4 => "100",
+        5 => "0.75",
+        6 => "12345.678",
+        7 => "0.0000001",
+        8 => "1000000000000000000000",
+        9 => "65536",
+        10 => "0.3333333333333333",
+        _ => "-1234567",
+    }
+}
+
+fn sample(k: u64) -> String {
+    match k % 5 {
+        0 => "run 7",
+        1 => "a<b>&\"c'",
+        2 => "</text><script>alert(1)</script>",
+        3 => "<![CDATA[x]]>",
+        _ => "é 😀",
+    }
+}
+
+// The DOM name of each element, as SVG 2 spells it.
+fn element_name(kind: u64) -> String {
+    match kind {
+        0 => "g",
+        1 => "rect",
+        2 => "circle",
+        3 => "path",
+        4 => "text",
+        5 => "defs",
+        6 => "linearGradient",
+        7 => "clipPath",
+        8 => "marker",
+        9 => "foreignObject",
+        10 => "use",
+        11 => "polyline",
+        12 => "title",
+        13 => "svg",
+        14 => "symbol",
+        15 => "radialGradient",
+        16 => "line",
+        17 => "polygon",
+        18 => "ellipse",
+        19 => "tspan",
+        20 => "desc",
+        21 => "stop",
+        _ => "a",
+    }
+}
+
+// What an element holds: 0 for elements, 1 for text, 2 for nothing or a `title`, 3 for
+// HTML.
+fn content(kind: u64) -> u64 {
+    match kind {
+        4 => 1,
+        12 => 1,
+        19 => 1,
+        20 => 1,
+        9 => 3,
+        1 => 2,
+        2 => 2,
+        3 => 2,
+        10 => 2,
+        11 => 2,
+        16 => 2,
+        17 => 2,
+        18 => 2,
+        21 => 2,
+        _ => 0,
+    }
+}
+
+fn anchor_id() -> html.Id {
+    option.unwrap(html.id(string.from("m1")))
+}
+
+fn dress(mut a: html.Attrs, kind: u64, n: u64) {
+    match kind {
+        0 => {
+            html.svg.transform(mut a, fn(mut t) {
+                html.svg.translate(mut t, number_of(n), number_of(n + 1))
+                html.svg.rotate(mut t, number_of(n + 2))
+                html.svg.rotate_about(mut t, number_of(n + 3), number_of(n + 4), number_of(n + 5))
+            })
+            html.svg.num(mut a, Opacity, number_of(n + 3))
+        },
+        1 => {
+            html.svg.num(mut a, X, number_of(n))
+            html.svg.num(mut a, Y, number_of(n + 1))
+            html.svg.num(mut a, Width, number_of(n + 2))
+            html.svg.num(mut a, Height, number_of(n + 3))
+            html.svg.num(mut a, Rx, number_of(n + 4))
+            html.svg.num(mut a, Ry, number_of(n + 5))
+            html.svg.paint(mut a, Fill, Rgb(18, 171, 240))
+            html.svg.vector_effect(mut a, NonScalingStroke)
+        },
+        2 => {
+            html.svg.num(mut a, Cx, number_of(n))
+            html.svg.num(mut a, Cy, number_of(n + 1))
+            html.svg.num(mut a, R, number_of(n + 2))
+            html.svg.paint(mut a, Stroke, Named(STEEL))
+            html.svg.num(mut a, StrokeWidth, number_of(n + 3))
+            html.svg.num(mut a, FillOpacity, number_of(n + 4))
+            html.svg.linecap(mut a, Round)
+        },
+        3 => {
+            html.svg.d(mut a, fn(mut q) {
+                html.svg.move_to(mut q, number_of(n), number_of(n + 1))
+                html.svg.line_to(mut q, number_of(n + 2), number_of(n + 3))
+                html.svg.curve_to(mut q, number_of(n), number_of(n + 1), number_of(n + 2),
+                    number_of(n + 3), number_of(n + 4), number_of(n + 5))
+                html.svg.quad_to(mut q, number_of(n + 1), number_of(n + 2), number_of(n + 3),
+                    number_of(n + 4))
+                html.svg.arc_to(mut q, number_of(n), number_of(n + 1), number_of(n + 2), true,
+                    false, number_of(n + 3), number_of(n + 4))
+                html.svg.close(mut q)
+            })
+            html.svg.paint(mut a, Fill, NoPaint)
+            html.svg.reference(mut a, MarkerEnd, anchor_id())
+            html.svg.num(mut a, PathLength, number_of(n + 5))
+            html.svg.linejoin(mut a, Bevel)
+            html.svg.fill_rule(mut a, Evenodd)
+            html.svg.num(mut a, StrokeMiterlimit, number_of(n))
+        },
+        4 => {
+            html.svg.num(mut a, X, number_of(n))
+            html.svg.num(mut a, Y, number_of(n + 1))
+            html.svg.anchor(mut a, Middle)
+            html.svg.baseline(mut a, Central)
+            html.svg.num(mut a, FontSize, number_of(n + 2))
+            html.svg.num(mut a, TextLength, number_of(n + 3))
+        },
+        6 => {
+            html.set_id(mut a, anchor_id())
+            html.svg.units(mut a, GradientUnits, UserSpaceOnUse)
+            html.svg.num(mut a, X1, number_of(n))
+            html.svg.num(mut a, Y1, number_of(n + 1))
+            html.svg.num(mut a, X2, number_of(n + 2))
+            html.svg.num(mut a, Y2, number_of(n + 3))
+            html.svg.gradient_transform(mut a, fn(mut t) {
+                html.svg.scale(mut t, number_of(n), number_of(n + 1))
+                html.svg.matrix(mut t,[number_of(n), number_of(n + 1), number_of(n + 2), number_of(
+                    n + 3), number_of(n + 4), number_of(n + 5)])
+            })
+            html.svg.spread(mut a, Reflect)
+        },
+        7 => {
+            html.set_id(mut a, anchor_id())
+            html.svg.units(mut a, ClipPathUnits, ObjectBoundingBox)
+        },
+        8 => {
+            html.set_id(mut a, anchor_id())
+            html.svg.num(mut a, MarkerWidth, number_of(n))
+            html.svg.num(mut a, MarkerHeight, number_of(n + 1))
+            html.svg.num(mut a, RefX, number_of(n + 2))
+            html.svg.num(mut a, RefY, number_of(n + 3))
+            if n % 2 == 0 {
+                html.svg.orient(mut a, AutoStartReverse)
+            } else {
+                html.svg.orient(mut a, Angle(number_of(n + 4)))
+            }
+            html.svg.marker_units(mut a, StrokeWidth)
+            html.svg.view_box(mut a, number_of(n), number_of(n + 1), number_of(n + 2), number_of(n +
+                3))
+            html.svg.preserve_aspect_ratio(mut a, XMidYMax, Slice)
+        },
+        9 => {
+            html.svg.num(mut a, X, number_of(n))
+            html.svg.num(mut a, Y, number_of(n + 1))
+            html.svg.num(mut a, Width, number_of(n + 2))
+            html.svg.num(mut a, Height, number_of(n + 3))
+        },
+        10 => {
+            html.svg.href_id(mut a, anchor_id())
+            html.svg.num(mut a, X, number_of(n))
+            html.svg.num(mut a, Y, number_of(n + 1))
+        },
+        11 => {
+            html.svg.points(mut a, fn(mut q) {
+                html.svg.point(mut q, number_of(n), number_of(n + 1))
+                html.svg.point(mut q, number_of(n + 2), number_of(n + 3))
+            })
+            html.svg.dasharray(mut a, fn(mut q) {
+                html.svg.number(mut q, number_of(n + 4))
+                html.svg.number(mut q, number_of(n + 5))
+            })
+            html.svg.paint(mut a, Stroke, CurrentColor)
+            html.svg.num(mut a, StrokeDashoffset, number_of(n))
+            html.svg.reference(mut a, MarkerStart, anchor_id())
+            html.svg.reference(mut a, MarkerMid, anchor_id())
+        },
+        13 => {
+            html.svg.view_box(mut a, number_of(n), number_of(n + 1), number_of(n + 2), number_of(n +
+                3))
+            html.svg.preserve_aspect_ratio(mut a, NoAlign, Meet)
+            html.svg.percent(mut a, Width, number_of(n + 4))
+        },
+        14 => {
+            html.set_id(mut a, anchor_id())
+            html.svg.view_box(mut a, number_of(n), number_of(n + 1), number_of(n + 2), number_of(n +
+                3))
+        },
+        15 => {
+            html.svg.num(mut a, Cx, number_of(n))
+            html.svg.num(mut a, Cy, number_of(n + 1))
+            html.svg.num(mut a, R, number_of(n + 2))
+            html.svg.num(mut a, Fx, number_of(n + 3))
+            html.svg.num(mut a, Fy, number_of(n + 4))
+            html.svg.num(mut a, Fr, number_of(n + 5))
+        },
+        16 => {
+            html.svg.num(mut a, X1, number_of(n))
+            html.svg.num(mut a, Y1, number_of(n + 1))
+            html.svg.num(mut a, X2, number_of(n + 2))
+            html.svg.num(mut a, Y2, number_of(n + 3))
+            html.svg.paint(mut a, Stroke, Var(ACCENT))
+            html.svg.num(mut a, StrokeOpacity, number_of(n + 4))
+        },
+        17 => {
+            html.svg.points(mut a, fn(mut q) {
+                html.svg.point(mut q, number_of(n), number_of(n + 1))
+            })
+            html.svg.paint_server(mut a, Fill, anchor_id())
+            html.svg.reference(mut a, ClipPath, anchor_id())
+        },
+        18 => {
+            html.svg.num(mut a, Cx, number_of(n))
+            html.svg.num(mut a, Cy, number_of(n + 1))
+            html.svg.num(mut a, Rx, number_of(n + 2))
+            html.svg.num(mut a, Ry, number_of(n + 3))
+            html.svg.paint(mut a, Fill, ContextFill)
+        },
+        19 => {
+            html.svg.num(mut a, Dx, number_of(n))
+            html.svg.num(mut a, Dy, number_of(n + 1))
+        },
+        21 => {
+            html.svg.percent(mut a, Offset, number_of(n))
+            html.svg.paint(mut a, StopColor, ContextStroke)
+            html.svg.num(mut a, StopOpacity, number_of(n + 1))
+        },
+        22 => {
+            html.href(mut a, option.unwrap(html.url(string.from("/runs/7?tab=dag&x=1"))))
+        },
+        _ => {},
+    }
+}
+
+fn inside(mut c: html.Writer, code: List[u64], node: u64, depth: u64, kind: u64) {
+    match content(kind) {
+        0 => {
+            if depth < DEPTH {
+                for i in 0u64 .. pick(code, node, 2) % 3 {
+                    grow(mut c, code, node * 3 + 1 + i, depth + 1)
+                }
+            }
+        },
+        1 => {
+            html.text(mut c, sample(pick(code, node, 3)))
+            if kind == 4 {
+                html.svg.tspan_text(mut c, html.plain, sample(pick(code, node, 4)))
+            }
+        },
+        2 => {
+            if pick(code, node, 3) % 2 == 1 {
+                html.svg.title_text(mut c, html.plain, sample(pick(code, node, 4)))
+            }
+        },
+        _ => {
+            html.div_text(mut c, html.plain, sample(pick(code, node, 3)))
+            if depth < DEPTH {
+                html.svg.svg(mut c, html.plain, fn(mut d) {
+                    grow(mut d, code, node * 3 + 1, depth + 1)
+                })
+            }
+        },
+    }
+}
+
+// Writes the element the seeded `code` chooses for `node`, and its subtree.
+fn grow(mut h: html.Writer, code: List[u64], node: u64, depth: u64) {
+    let kind = pick(code, node, 0) % KINDS
+    let n = pick(code, node, 1)
+    let make = match kind {
+        0 => html.svg.g,
+        1 => html.svg.rect,
+        2 => html.svg.circle,
+        3 => html.svg.path,
+        4 => html.svg.text,
+        5 => html.svg.defs,
+        6 => html.svg.linear_gradient,
+        7 => html.svg.clip_path,
+        8 => html.svg.marker,
+        9 => html.svg.foreign_object,
+        10 => html.svg.use,
+        11 => html.svg.polyline,
+        12 => html.svg.title,
+        13 => html.svg.svg,
+        14 => html.svg.symbol,
+        15 => html.svg.radial_gradient,
+        16 => html.svg.line,
+        17 => html.svg.polygon,
+        18 => html.svg.ellipse,
+        19 => html.svg.tspan,
+        20 => html.svg.desc,
+        21 => html.svg.stop,
+        _ => html.a,
+    }
+    make(mut h, fn(mut a) {
+        dress(mut a, kind, n)
+    }, fn(mut c) {
+        inside(mut c, code, node, depth, kind)
+    })
+}
+
+fn drawing(mut h: html.Writer, code: List[u64]) {
+    html.div(mut h, html.plain, fn(mut c) {
+        html.svg.svg(mut c, fn(mut a) {
+            html.svg.view_box(mut a, number_of(0), number_of(1), number_of(4), number_of(5))
+            html.svg.num(mut a, Width, number_of(4))
+        }, fn(mut d) {
+            for i in 0u64 .. 3 {
+                grow(mut d, code, 1 + i, 1)
+            }
+        })
+        html.p_text(mut c, html.plain, "after")
+    })
+}
+
+// The same tree as the tokens a parser gives back, written from SVG 2's attribute names.
+fn put(mut doc: Doc, key: String, value: String) {
+    list.push(mut doc.shape, b' ')
+    list.append(mut doc.shape, string.as_bytes(key))
+    list.push(mut doc.shape, 1u8)
+    let held = dup(string.as_bytes(value))
+    list.push(mut doc.slots, take held)
+}
+
+fn put_n(mut doc: Doc, key: String, k: u64) {
+    put(mut doc, key, spelled(k))
+}
+
+// Appends `count` numbers from `k`, with a space between.
+fn run_of(mut into: String, k: u64, count: u64) {
+    for i in 0u64 .. count {
+        if i > 0 {
+            string.push(mut into, " ")
+        }
+        string.push(mut into, spelled(k + i))
+    }
+}
+
+fn put_run(mut doc: Doc, key: String, k: u64, count: u64) {
+    let mut value = string.new()
+    run_of(mut value, k, count)
+    put(mut doc, key, value)
+}
+
+fn told(mut doc: Doc, v: String) {
+    list.push(mut doc.shape, b'T')
+    list.push(mut doc.slots, dup(string.as_bytes(v)))
+}
+
+fn begun(mut doc: Doc, tag: String) {
+    list.append(mut doc.shape, b"<\x02")
+    list.append(mut doc.shape, string.as_bytes(tag))
+}
+
+fn shut(mut doc: Doc, tag: String) {
+    list.append(mut doc.shape, b"</\x02")
+    list.append(mut doc.shape, string.as_bytes(tag))
+    list.push(mut doc.shape, b'>')
+}
+
+fn dressed(mut doc: Doc, kind: u64, n: u64) {
+    match kind {
+        0 => {
+            let mut value = string.from("translate(")
+            run_of(mut value, n, 2)
+            string.push(mut value, ") rotate(")
+            run_of(mut value, n + 2, 1)
+            string.push(mut value, ") rotate(")
+            run_of(mut value, n + 3, 3)
+            string.push(mut value, ")")
+            put(mut doc, "transform", value)
+            put_n(mut doc, "opacity", n + 3)
+        },
+        1 => {
+            put_n(mut doc, "x", n)
+            put_n(mut doc, "y", n + 1)
+            put_n(mut doc, "width", n + 2)
+            put_n(mut doc, "height", n + 3)
+            put_n(mut doc, "rx", n + 4)
+            put_n(mut doc, "ry", n + 5)
+            put(mut doc, "fill", "#12abf0")
+            put(mut doc, "vector-effect", "non-scaling-stroke")
+        },
+        2 => {
+            put_n(mut doc, "cx", n)
+            put_n(mut doc, "cy", n + 1)
+            put_n(mut doc, "r", n + 2)
+            put(mut doc, "stroke", "steelblue")
+            put_n(mut doc, "stroke-width", n + 3)
+            put_n(mut doc, "fill-opacity", n + 4)
+            put(mut doc, "stroke-linecap", "round")
+        },
+        3 => {
+            let mut value = string.from("M")
+            run_of(mut value, n, 2)
+            string.push(mut value, "L")
+            run_of(mut value, n + 2, 2)
+            string.push(mut value, "C")
+            run_of(mut value, n, 6)
+            string.push(mut value, "Q")
+            run_of(mut value, n + 1, 4)
+            string.push(mut value, "A")
+            run_of(mut value, n, 3)
+            string.push(mut value, " 1 0 ")
+            run_of(mut value, n + 3, 2)
+            string.push(mut value, "Z")
+            put(mut doc, "d", value)
+            put(mut doc, "fill", "none")
+            put(mut doc, "marker-end", "url(#m1)")
+            put_n(mut doc, "pathLength", n + 5)
+            put(mut doc, "stroke-linejoin", "bevel")
+            put(mut doc, "fill-rule", "evenodd")
+            put_n(mut doc, "stroke-miterlimit", n)
+        },
+        4 => {
+            put_n(mut doc, "x", n)
+            put_n(mut doc, "y", n + 1)
+            put(mut doc, "text-anchor", "middle")
+            put(mut doc, "dominant-baseline", "central")
+            put_n(mut doc, "font-size", n + 2)
+            put_n(mut doc, "textLength", n + 3)
+        },
+        6 => {
+            put(mut doc, "id", "m1")
+            put(mut doc, "gradientUnits", "userSpaceOnUse")
+            put_n(mut doc, "x1", n)
+            put_n(mut doc, "y1", n + 1)
+            put_n(mut doc, "x2", n + 2)
+            put_n(mut doc, "y2", n + 3)
+            let mut value = string.from("scale(")
+            run_of(mut value, n, 2)
+            string.push(mut value, ") matrix(")
+            run_of(mut value, n, 6)
+            string.push(mut value, ")")
+            put(mut doc, "gradientTransform", value)
+            put(mut doc, "spreadMethod", "reflect")
+        },
+        7 => {
+            put(mut doc, "id", "m1")
+            put(mut doc, "clipPathUnits", "objectBoundingBox")
+        },
+        8 => {
+            put(mut doc, "id", "m1")
+            put_n(mut doc, "markerWidth", n)
+            put_n(mut doc, "markerHeight", n + 1)
+            put_n(mut doc, "refX", n + 2)
+            put_n(mut doc, "refY", n + 3)
+            if n % 2 == 0 {
+                put(mut doc, "orient", "auto-start-reverse")
+            } else {
+                put_n(mut doc, "orient", n + 4)
+            }
+            put(mut doc, "markerUnits", "strokeWidth")
+            put_run(mut doc, "viewBox", n, 4)
+            put(mut doc, "preserveAspectRatio", "xMidYMax slice")
+        },
+        9 => {
+            put_n(mut doc, "x", n)
+            put_n(mut doc, "y", n + 1)
+            put_n(mut doc, "width", n + 2)
+            put_n(mut doc, "height", n + 3)
+        },
+        10 => {
+            put(mut doc, "href", "#m1")
+            put_n(mut doc, "x", n)
+            put_n(mut doc, "y", n + 1)
+        },
+        11 => {
+            let mut value = string.new()
+            string.push(mut value, spelled(n))
+            string.push(mut value, ",")
+            string.push(mut value, spelled(n + 1))
+            string.push(mut value, " ")
+            string.push(mut value, spelled(n + 2))
+            string.push(mut value, ",")
+            string.push(mut value, spelled(n + 3))
+            put(mut doc, "points", value)
+            put_run(mut doc, "stroke-dasharray", n + 4, 2)
+            put(mut doc, "stroke", "currentColor")
+            put_n(mut doc, "stroke-dashoffset", n)
+            put(mut doc, "marker-start", "url(#m1)")
+            put(mut doc, "marker-mid", "url(#m1)")
+        },
+        13 => {
+            put_run(mut doc, "viewBox", n, 4)
+            put(mut doc, "preserveAspectRatio", "none")
+            let mut value = string.new()
+            string.push(mut value, spelled(n + 4))
+            string.push(mut value, "%")
+            put(mut doc, "width", value)
+        },
+        14 => {
+            put(mut doc, "id", "m1")
+            put_run(mut doc, "viewBox", n, 4)
+        },
+        15 => {
+            put_n(mut doc, "cx", n)
+            put_n(mut doc, "cy", n + 1)
+            put_n(mut doc, "r", n + 2)
+            put_n(mut doc, "fx", n + 3)
+            put_n(mut doc, "fy", n + 4)
+            put_n(mut doc, "fr", n + 5)
+        },
+        16 => {
+            put_n(mut doc, "x1", n)
+            put_n(mut doc, "y1", n + 1)
+            put_n(mut doc, "x2", n + 2)
+            put_n(mut doc, "y2", n + 3)
+            put(mut doc, "stroke", "var(--accent)")
+            put_n(mut doc, "stroke-opacity", n + 4)
+        },
+        17 => {
+            let mut value = string.new()
+            string.push(mut value, spelled(n))
+            string.push(mut value, ",")
+            string.push(mut value, spelled(n + 1))
+            put(mut doc, "points", value)
+            put(mut doc, "fill", "url(#m1)")
+            put(mut doc, "clip-path", "url(#m1)")
+        },
+        18 => {
+            put_n(mut doc, "cx", n)
+            put_n(mut doc, "cy", n + 1)
+            put_n(mut doc, "rx", n + 2)
+            put_n(mut doc, "ry", n + 3)
+            put(mut doc, "fill", "context-fill")
+        },
+        19 => {
+            put_n(mut doc, "dx", n)
+            put_n(mut doc, "dy", n + 1)
+        },
+        21 => {
+            let mut value = string.new()
+            string.push(mut value, spelled(n))
+            string.push(mut value, "%")
+            put(mut doc, "offset", value)
+            put(mut doc, "stop-color", "context-stroke")
+            put_n(mut doc, "stop-opacity", n + 1)
+        },
+        22 => {
+            put(mut doc, "href", "/runs/7?tab=dag&x=1")
+        },
+        _ => {},
+    }
+}
+
+fn grown(mut doc: Doc, code: List[u64], node: u64, depth: u64) {
+    let kind = pick(code, node, 0) % KINDS
+    let tag = element_name(kind)
+    begun(mut doc, tag)
+    dressed(mut doc, kind, pick(code, node, 1))
+    list.push(mut doc.shape, b'>')
+    match content(kind) {
+        0 => {
+            if depth < DEPTH {
+                for i in 0u64 .. pick(code, node, 2) % 3 {
+                    grown(mut doc, code, node * 3 + 1 + i, depth + 1)
+                }
+            }
+        },
+        1 => {
+            told(mut doc, sample(pick(code, node, 3)))
+            if kind == 4 {
+                begun(mut doc, "tspan")
+                list.push(mut doc.shape, b'>')
+                told(mut doc, sample(pick(code, node, 4)))
+                shut(mut doc, "tspan")
+            }
+        },
+        2 => {
+            if pick(code, node, 3) % 2 == 1 {
+                begun(mut doc, "title")
+                list.push(mut doc.shape, b'>')
+                told(mut doc, sample(pick(code, node, 4)))
+                shut(mut doc, "title")
+            }
+        },
+        _ => {
+            // HTML again inside `foreignObject`, and SVG again inside that.
+            list.append(mut doc.shape, b"<div>")
+            told(mut doc, sample(pick(code, node, 3)))
+            list.append(mut doc.shape, b"</div>")
+            if depth < DEPTH {
+                begun(mut doc, "svg")
+                list.push(mut doc.shape, b'>')
+                grown(mut doc, code, node * 3 + 1, depth + 1)
+                shut(mut doc, "svg")
+            }
+        },
+    }
+    shut(mut doc, tag)
+}
+
+fn tree_law(code: List[u64]) -> Result[(), String] {
+    let mut out: Bytes = list.new()
+    let rendered = html.render(mut out, fn(mut h) {
+        drawing(mut h, code)
+    })
+    let Ok(()) = rendered else {
+        return Error(string.from("an SVG tree was refused"))
+    }
+    let mut want = Doc(shape: list.new(), slots: list.new(), respelled: false)
+    list.append(mut want.shape, b"<div>")
+    begun(mut want, "svg")
+    put(mut want, "viewBox", "0 1 100 0.75")
+    put(mut want, "width", "100")
+    list.push(mut want.shape, b'>')
+    for i in 0u64 .. 3 {
+        grown(mut want, code, 1 + i, 1)
+    }
+    shut(mut want, "svg")
+    list.append(mut want.shape, b"<p>")
+    told(mut want, "after")
+    list.append(mut want.shape, b"</p></div>")
+    let got = tokenize(out)
+    let mut why = string.new()
+    if got.shape != want.shape {
+        string.push(mut why, "the parsed elements, namespaces or attribute names differ")
+    } else if got.slots != want.slots {
+        string.push(mut why, "a parsed value differs")
+    } else if got.respelled {
+        string.push(mut why, "a name is not written in the case the parser gives it")
+    } else {
+        return Ok(())
+    }
+    string.push(mut why, ": ")
+    if let Some(written) = string.view_utf8(out) {
+        string.push(mut why, written)
+    }
+    Error(take why)
+}
+
+// The sparkline of the README.
+fn spark(mut h: html.Writer, values: List[f64]) {
+    html.svg.svg(mut h, fn(mut a) {
+        html.svg.view_box(mut a, 0.0, 0.0, 100.0, 40.0)
+        html.role(mut a, IMG)
+    }, fn(mut c) {
+        html.svg.title_text(mut c, html.plain, "Latency, last runs")
+        html.svg.line(mut c, fn(mut a) {
+            html.svg.num(mut a, X1, 0.0)
+            html.svg.num(mut a, Y1, 40.0)
+            html.svg.num(mut a, X2, 100.0)
+            html.svg.num(mut a, Y2, 40.0)
+            html.svg.paint(mut a, Stroke, CurrentColor)
+        }, html.empty)
+        html.svg.polyline(mut c, fn(mut a) {
+            html.svg.points(mut a, fn(mut p) {
+                let mut x: f64 = 0.0
+                for v in values {
+                    html.svg.point(mut p, x, 40.0 - v)
+                    x += 10.0
+                }
+            })
+            html.svg.paint(mut a, Fill, NoPaint)
+            html.svg.paint(mut a, Stroke, Rgb(18, 113, 204))
+            html.svg.num(mut a, StrokeWidth, 1.5)
+        }, html.empty)
+    })
+}
+
 type Ticket {
     id: u64,
     title: String
@@ -1885,6 +2917,28 @@ fn l5_escaping_table() -> Result[(), ()] {
         fn(mut h) {
         board_row(mut h, Ticket(id: 17, title: "Fix <login>"))
     })
+    // The sparkline of the README: explicit end tags, `viewBox` in its case, numbers with
+    // no exponent and no trailing zero.
+    let mut latency: List[f64] = list.new()
+    list.push(mut latency, 12.0)
+    list.push(mut latency, 30.5)
+    list.push(mut latency, 8.25)
+    row(mut bad,
+        "<svg viewBox=\"0 0 100 40\" role=\"img\"><title>Latency, last runs</title><line x1=\"0\" y1=\"40\" x2=\"100\" y2=\"40\" stroke=\"currentColor\"></line><polyline points=\"0,28 10,9.5 20,31.75\" fill=\"none\" stroke=\"#1271cc\" stroke-width=\"1.5\"></polyline></svg>",
+        fn(mut h) {
+        spark(mut h, latency)
+    })
+    // A number that is not finite is written as a word no SVG reader takes for a number,
+    // and negative zero as zero. Text in `text` is escaped as HTML text.
+    row(mut bad, "<text x=\"NaN\" y=\"inf\" dx=\"-inf\" dy=\"0\">a&lt;b&amp;</text>", fn(mut h) {
+        let zero: f64 = 0.0
+        html.svg.text_text(mut h, fn(mut a) {
+            html.svg.num(mut a, X, zero / zero)
+            html.svg.num(mut a, Y, 1.0 / zero)
+            html.svg.num(mut a, Dx, -1.0 / zero)
+            html.svg.num(mut a, Dy, -0.0)
+        }, "a<b&")
+    })
     // Resource URLs and the document skeleton.
     let sheet = option.unwrap(html.asset(b"/app.css"))
     let module = option.unwrap(html.asset(b"https://cdn.example.com/d.js?v=1&m=2"))
@@ -1998,4 +3052,28 @@ fn l5_escaping_table() -> Result[(), ()] {
         fail(take bad)
     }
     Ok(())
+}
+
+/// L6. A document built from a seeded SVG tree, read by the tokenizer and the foreign
+/// content rules of the tree builder, gives back the same elements in the same namespaces
+/// with the same attributes and values, and every name already in the case the parser
+/// gives it. Catches a lowercased `viewBox` or `clipPath`, an element that ends foreign
+/// content or stays open, a number a reader of SVG reads differently, and text or a value
+/// that is not escaped.
+@test
+fn l6_svg_trees_read_back() -> Result[(), ()] {
+    let fixed = tokenize(string.as_bytes(
+        "<svg viewbox=\"0 0 1 1\"><clippath></clippath><foreignobject><p>x</p></foreignobject><title>&lt;</title></svg><title>&lt;</title>"))
+    let broken = tokenize(string.as_bytes(
+        "<svg><g><path d=\"M0 0\"/><text><![CDATA[<b>]]></text><div></div>"))
+    if fixed.shape != string.as_bytes(
+        "<\u{2}svg viewBox\u{1}><\u{2}clipPath></\u{2}clipPath><\u{2}foreignObject><p>T</p></\u{2}foreignObject><\u{2}title>T</\u{2}title></\u{2}svg><title>T</title>") ||
+        !fixed.respelled || broken.shape != string.as_bytes(
+        "<\u{2}svg><\u{2}g><\u{2}path d\u{1}></\u{2}path><\u{2}text>T</\u{2}text></\u{2}g></\u{2}svg><div></div>") ||
+        broken.respelled || broken.slots[1] != string.as_bytes("<b>") {
+        fail("the tree builder oracle misreads its own examples")
+    }
+    let mut config = std.prop.config()
+    config.cases = 400
+    std.prop.check(config, std.prop.list_of(std.prop.u64_in(0, 1000000), 24, 24), tree_law)
 }
