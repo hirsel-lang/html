@@ -1,27 +1,111 @@
 /// Attributes whose value is text.
-pub type TextAttr = Title | Alt | Value | Placeholder | FieldName | Lang | Label | Datetime | Accept
-    | Pattern | Min | Max | Step | Autocomplete
+pub type TextAttr =
+    Title
+    | Alt
+    | Value
+    | Placeholder
+    | FieldName
+    | Lang
+    | Label
+    | Datetime
+    | Accept
+    | Pattern
+    | Min
+    | Max
+    | Step
+    | Autocomplete
 
 /// Attributes whose value is a count.
-pub type NumAttr = Width | Height | Colspan | Rowspan | Span | Maxlength | Minlength | Size | Rows
-    | Cols | Start | Value | Min | Max | Step | High | Low | Optimum
+pub type NumAttr =
+    Width
+    | Height
+    | Colspan
+    | Rowspan
+    | Span
+    | Maxlength
+    | Minlength
+    | Size
+    | Rows
+    | Cols
+    | Start
+    | Value
+    | Min
+    | Max
+    | Step
+    | High
+    | Low
+    | Optimum
 
 /// Boolean attributes: present or absent.
-pub type Flag = Disabled | Checked | Selected | Required | Readonly | Multiple | Autofocus | Hidden
-    | Open | Novalidate | Formnovalidate | Controls | Autoplay | Loop | Muted | Playsinline
-    | Reversed | Inert | Default
+pub type Flag =
+    Disabled
+    | Checked
+    | Selected
+    | Required
+    | Readonly
+    | Multiple
+    | Autofocus
+    | Hidden
+    | Open
+    | Novalidate
+    | Formnovalidate
+    | Controls
+    | Autoplay
+    | Loop
+    | Muted
+    | Playsinline
+    | Reversed
+    | Inert
+    | Default
 
 /// Attributes that spell `true` or `false`.
-pub type Toggle = Spellcheck | Draggable | Contenteditable | AriaHidden | AriaExpanded
-    | AriaSelected | AriaChecked | AriaDisabled | AriaPressed | AriaBusy | AriaRequired
-    | AriaInvalid | AriaModal
+pub type Toggle =
+    Spellcheck
+    | Draggable
+    | Contenteditable
+    | AriaHidden
+    | AriaExpanded
+    | AriaSelected
+    | AriaChecked
+    | AriaDisabled
+    | AriaPressed
+    | AriaBusy
+    | AriaRequired
+    | AriaInvalid
+    | AriaModal
 
 /// Attributes that name another element by id.
-pub type IdRef = For | Form | Datalist | Headers | Labelledby | Describedby | AriaControls
+pub type IdRef =
+    For
+    | Form
+    | Datalist
+    | Headers
+    | Labelledby
+    | Describedby
+    | AriaControls
     | Popovertarget
 
-pub type InputType = Text | Password | Email | Number | Checkbox | Radio | Submit | Reset | Button
-    | Hidden | Search | Tel | Url | Date | Time | DatetimeLocal | Month | Week | Color | Range
+pub type InputType =
+    Text
+    | Password
+    | Email
+    | Number
+    | Checkbox
+    | Radio
+    | Submit
+    | Reset
+    | Button
+    | Hidden
+    | Search
+    | Tel
+    | Url
+    | Date
+    | Time
+    | DatetimeLocal
+    | Month
+    | Week
+    | Color
+    | Range
     | File
 
 pub type ButtonType = Submit | Reset | Button
@@ -42,7 +126,14 @@ pub type Scope = Row | Col | Rowgroup | Colgroup
 
 pub type Preload = Nothing | Metadata | Everything
 
-pub type Inputmode = NoKeys | TextKeys | Decimal | Numeric | TelKeys | SearchKeys | EmailKeys
+pub type Inputmode =
+    NoKeys
+    | TextKeys
+    | Decimal
+    | Numeric
+    | TelKeys
+    | SearchKeys
+    | EmailKeys
     | UrlKeys
 
 pub type Popover = Automatic | Manual

@@ -99,12 +99,8 @@ fn decimal(mut out: Bytes, n: u64) {
 fn signed(mut out: Bytes, n: i64) {
     if n < 0 {
         list.push(mut out, b'-')
-        let magnitude: u64 = int.truncate(int.wrapping_neg(n))
-        decimal(mut out, magnitude)
-    } else {
-        let magnitude: u64 = int.truncate(n)
-        decimal(mut out, magnitude)
     }
+    decimal(mut out, int.unsigned_abs(n))
 }
 
 pkg fn spell(mut out: Bytes, n: Name) {
@@ -113,30 +109,14 @@ pkg fn spell(mut out: Bytes, n: Name) {
     let _ = bytebuf.append_inline(mut out, n.raw, 0, size)
 }
 
-fn lower(c: u8) -> u8 {
-    if c >= b'A' && c <= b'Z' {
-        c + 32u8
-    } else {
-        c
-    }
-}
-
 fn alnum(c: u8) -> bool {
-    (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z') || (c >= b'0' && c <= b'9')
+    int.is_ascii_alpha(c) || int.is_ascii_digit(c)
 }
 
-// True when `raw` at `at` spells `word`, which is lowercase, in either case.
+// True when raw at at spells word in either ASCII case.
 fn spells(raw: Bytes, at: u64, word: Bytes) -> bool {
     let n = list.len(word)
-    if at + n > list.len(raw) {
-        return false
-    }
-    for k in 0u64 .. n {
-        if lower(raw[at + k]) != word[k] {
-            return false
-        }
-    }
-    true
+    at + n <= list.len(raw) && std.http1.equal_ascii(list.slice(raw, at, at + n), word)
 }
 
 fn holds(raw: Bytes, word: Bytes) -> bool {
@@ -197,8 +177,8 @@ pub fn name(v: String) -> Option[Name] {
     let mut buf: Inline[u8, 48] =[0; 48]
     for k in 0u64 .. n {
         let c = src[k]
-        let letter = (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z') || c == b'_'
-        if !letter && (k == 0 || !((c >= b'0' && c <= b'9') || c == b'.' || c == b'-')) {
+        let letter = int.is_ascii_alpha(c) || c == b'_'
+        if !letter && (k == 0 || !(int.is_ascii_digit(c) || c == b'.' || c == b'-')) {
             return None
         }
         buf[k] = c
@@ -213,9 +193,9 @@ fn id_text(raw: Bytes) -> bool {
     }
     for k in 0u64 .. n {
         let c = raw[k]
-        let letter = (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z')
-        if !letter && (k == 0 || !((c >= b'0' && c <= b'9') || c == b'_' || c == b'.' || c ==
-            b':' || c == b'-')) {
+        let letter = int.is_ascii_alpha(c)
+        if !letter && (k == 0 || !(int.is_ascii_digit(c) || c == b'_' || c == b'.' || c == b':' ||
+            c == b'-')) {
             return false
         }
     }
@@ -332,61 +312,47 @@ pub fn plain(mut to: Attrs) {}
 /// The content that adds nothing.
 pub fn empty(mut h: Writer) {}
 
-pkg fn element(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), children: scoped fn(
-    mut Writer)) {
+fn start_tag(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs)) {
     list.push(mut h.sink.out, b'<')
     list.append(mut h.sink.out, string.as_bytes(tag))
     let mut to = Attrs(sink: replace(mut h.sink, hollow()))
     attrs(mut to)
     h.sink = replace(mut to.sink, hollow())
     list.push(mut h.sink.out, b'>')
-    children(mut h)
+}
+
+fn end_tag(mut h: Writer, tag: String) {
     list.append(mut h.sink.out, b"</")
     list.append(mut h.sink.out, string.as_bytes(tag))
     list.push(mut h.sink.out, b'>')
+}
+
+pkg fn element(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), children: scoped fn(
+    mut Writer)) {
+    start_tag(mut h, tag, attrs)
+    children(mut h)
+    end_tag(mut h, tag)
 }
 
 pkg fn element_text(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), v: String) {
-    list.push(mut h.sink.out, b'<')
-    list.append(mut h.sink.out, string.as_bytes(tag))
-    let mut to = Attrs(sink: replace(mut h.sink, hollow()))
-    attrs(mut to)
-    h.sink = replace(mut to.sink, hollow())
-    list.push(mut h.sink.out, b'>')
-    escape(mut h.sink.out, string.as_bytes(v), false)
-    list.append(mut h.sink.out, b"</")
-    list.append(mut h.sink.out, string.as_bytes(tag))
-    list.push(mut h.sink.out, b'>')
-}
-
-fn void_element(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs)) {
-    list.push(mut h.sink.out, b'<')
-    list.append(mut h.sink.out, string.as_bytes(tag))
-    let mut to = Attrs(sink: replace(mut h.sink, hollow()))
-    attrs(mut to)
-    h.sink = replace(mut to.sink, hollow())
-    list.push(mut h.sink.out, b'>')
+    start_tag(mut h, tag, attrs)
+    text(mut h, v)
+    end_tag(mut h, tag)
 }
 
 /// `<pre>`. The parser drops one line break after the start tag, so the tag is followed by
 /// `&#10;` and content that begins with a line break keeps it.
 pub fn pre(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
-    list.append(mut h.sink.out, b"<pre")
-    let mut to = Attrs(sink: replace(mut h.sink, hollow()))
-    attrs(mut to)
-    h.sink = replace(mut to.sink, hollow())
-    list.append(mut h.sink.out, b">&#10;")
+    start_tag(mut h, "pre", attrs)
+    list.append(mut h.sink.out, b"&#10;")
     children(mut h)
     list.append(mut h.sink.out, b"</pre>")
 }
 
 /// `<textarea>` holding `v` as its text. The start tag is followed by `&#10;`, as in `pre`.
 pub fn textarea(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
-    list.append(mut h.sink.out, b"<textarea")
-    let mut to = Attrs(sink: replace(mut h.sink, hollow()))
-    attrs(mut to)
-    h.sink = replace(mut to.sink, hollow())
-    list.append(mut h.sink.out, b">&#10;")
+    start_tag(mut h, "textarea", attrs)
+    list.append(mut h.sink.out, b"&#10;")
     escape(mut h.sink.out, string.as_bytes(v), false)
     list.append(mut h.sink.out, b"</textarea>")
 }

@@ -179,8 +179,19 @@ type Open {
     svg: bool
 }
 
-type State = Data | TagOpen | EndTagOpen | TagName | BeforeName | AttrName | AfterName | BeforeValue
-    | Quoted(u8) | Unquoted | AfterQuoted | SelfClosing
+type State =
+    Data
+    | TagOpen
+    | EndTagOpen
+    | TagName
+    | BeforeName
+    | AttrName
+    | AfterName
+    | BeforeValue
+    | Quoted(u8)
+    | Unquoted
+    | AfterQuoted
+    | SelfClosing
 
 type Lexer {
     doc: Doc,

@@ -12,7 +12,16 @@ pub opaque type Css {
 }
 
 /// Datastar attributes that take an expression and no key.
-pub type Plugin = Text | Show | Init | Effect | Class | Signals | Style | OnIntersect | OnInterval
+pub type Plugin =
+    Text
+    | Show
+    | Init
+    | Effect
+    | Class
+    | Signals
+    | Style
+    | OnIntersect
+    | OnInterval
     | OnSignalPatch
 
 /// Datastar attributes that take a key and an expression: `data-class:selected`.

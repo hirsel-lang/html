@@ -600,40 +600,40 @@ pub fn summary_text(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
 
 /// `<br>`, a void element.
 pub fn br(mut h: Writer, attrs: scoped fn(mut Attrs)) {
-    void_element(mut h, "br", attrs)
+    start_tag(mut h, "br", attrs)
 }
 
 /// `<hr>`, a void element.
 pub fn hr(mut h: Writer, attrs: scoped fn(mut Attrs)) {
-    void_element(mut h, "hr", attrs)
+    start_tag(mut h, "hr", attrs)
 }
 
 /// `<wbr>`, a void element.
 pub fn wbr(mut h: Writer, attrs: scoped fn(mut Attrs)) {
-    void_element(mut h, "wbr", attrs)
+    start_tag(mut h, "wbr", attrs)
 }
 
 /// `<img>`, a void element.
 pub fn img(mut h: Writer, attrs: scoped fn(mut Attrs)) {
-    void_element(mut h, "img", attrs)
+    start_tag(mut h, "img", attrs)
 }
 
 /// `<input>`, a void element.
 pub fn input(mut h: Writer, attrs: scoped fn(mut Attrs)) {
-    void_element(mut h, "input", attrs)
+    start_tag(mut h, "input", attrs)
 }
 
 /// `<source>`, a void element.
 pub fn source(mut h: Writer, attrs: scoped fn(mut Attrs)) {
-    void_element(mut h, "source", attrs)
+    start_tag(mut h, "source", attrs)
 }
 
 /// `<track>`, a void element.
 pub fn track(mut h: Writer, attrs: scoped fn(mut Attrs)) {
-    void_element(mut h, "track", attrs)
+    start_tag(mut h, "track", attrs)
 }
 
 /// `<col>`, a void element.
 pub fn col(mut h: Writer, attrs: scoped fn(mut Attrs)) {
-    void_element(mut h, "col", attrs)
+    start_tag(mut h, "col", attrs)
 }

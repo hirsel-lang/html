@@ -34,16 +34,52 @@
 // or filter, and no event attribute.
 /// Attributes whose value is one number: a coordinate or a length in user units, or a
 /// plain number.
-pub type Num = X | Y | X1 | Y1 | X2 | Y2 | Cx | Cy | R | Rx | Ry | Dx | Dy | Width | Height | Fx
-    | Fy | Fr | RefX | RefY | MarkerWidth | MarkerHeight | Offset | Opacity | FillOpacity
-    | StrokeOpacity | StopOpacity | StrokeWidth | StrokeMiterlimit | StrokeDashoffset | FontSize
-    | PathLength | TextLength
+pub type Num =
+    X
+    | Y
+    | X1
+    | Y1
+    | X2
+    | Y2
+    | Cx
+    | Cy
+    | R
+    | Rx
+    | Ry
+    | Dx
+    | Dy
+    | Width
+    | Height
+    | Fx
+    | Fy
+    | Fr
+    | RefX
+    | RefY
+    | MarkerWidth
+    | MarkerHeight
+    | Offset
+    | Opacity
+    | FillOpacity
+    | StrokeOpacity
+    | StopOpacity
+    | StrokeWidth
+    | StrokeMiterlimit
+    | StrokeDashoffset
+    | FontSize
+    | PathLength
+    | TextLength
 
 /// A paint. `Named` is a color keyword (`steelblue`) and `Var` the custom property
 /// `var(--<name>)`. `ContextFill` and `ContextStroke` take the paint of the element a
 /// marker is drawn on. A gradient is named with `paint_server`.
-pub type Paint = NoPaint | CurrentColor | ContextFill | ContextStroke | Rgb(u8, u8, u8) | Named(
-    html.Name) | Var(html.Name)
+pub type Paint =
+    NoPaint
+    | CurrentColor
+    | ContextFill
+    | ContextStroke
+    | Rgb(u8, u8, u8)
+    | Named(html.Name)
+    | Var(html.Name)
 
 /// Attributes whose value is a paint.
 pub type PaintAttr = Fill | Stroke | StopColor
@@ -56,7 +92,14 @@ pub type FillRule = Nonzero | Evenodd
 
 pub type Anchor = Start | Middle | End
 
-pub type Baseline = Alphabetic | Middle | Central | Hanging | Ideographic | Mathematical | TextTop
+pub type Baseline =
+    Alphabetic
+    | Middle
+    | Central
+    | Hanging
+    | Ideographic
+    | Mathematical
+    | TextTop
     | TextBottom
 
 pub type VectorEffect = NoEffect | NonScalingStroke
@@ -74,8 +117,17 @@ pub type Spread = Pad | Reflect | Repeat
 /// fixed angle in degrees.
 pub type Orient = Auto | AutoStartReverse | Angle(f64)
 
-pub type Align = NoAlign | XMinYMin | XMidYMin | XMaxYMin | XMinYMid | XMidYMid | XMaxYMid
-    | XMinYMax | XMidYMax | XMaxYMax
+pub type Align =
+    NoAlign
+    | XMinYMin
+    | XMidYMin
+    | XMaxYMin
+    | XMinYMid
+    | XMidYMid
+    | XMaxYMid
+    | XMinYMax
+    | XMidYMax
+    | XMaxYMax
 
 pub type Fit = Meet | Slice
 
@@ -101,18 +153,6 @@ pub opaque type Numbers {
 
 // ---------------------------------------------------------------------------------------
 // Numbers
-fn zeros(mut out: Bytes, n: u64) {
-    for _ in 0u64 .. n {
-        list.push(mut out, b'0')
-    }
-}
-
-fn copy_digits(mut out: Bytes, digits: Inline[u8, 64], from: u64, to: u64) {
-    for k in from .. to {
-        list.push(mut out, digits[k])
-    }
-}
-
 // The shortest decimal that reads back to `x`, never with an exponent, which is the SVG
 // number grammar without its optional exponent: `-2.5`, `0.1`, `1000000000000000000000`.
 // A value that is not finite is written `NaN`, `inf` or `-inf`.
@@ -137,20 +177,20 @@ fn real(mut out: Bytes, x: f64) {
     let start = int.radix_digits(coefficient, 10, mut digits)
     let count = 64 - start
     if power >= 0 {
-        copy_digits(mut out, digits, start, 64)
+        list.append(mut out, bytebuf.view_inline(digits, start, 64))
         let more: u64 = int.truncate(power)
-        zeros(mut out, more)
+        list.fill(mut out, more, b'0')
         return
     }
     let places: u64 = int.truncate(int.wrapping_neg(power))
     if count > places {
-        copy_digits(mut out, digits, start, 64 - places)
+        list.append(mut out, bytebuf.view_inline(digits, start, 64 - places))
         list.push(mut out, b'.')
-        copy_digits(mut out, digits, 64 - places, 64)
+        list.append(mut out, bytebuf.view_inline(digits, 64 - places, 64))
     } else {
         list.append(mut out, b"0.")
-        zeros(mut out, places - count)
-        copy_digits(mut out, digits, start, 64)
+        list.fill(mut out, places - count, b'0')
+        list.append(mut out, bytebuf.view_inline(digits, start, 64))
     }
 }
 
