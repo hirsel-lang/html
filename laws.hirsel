@@ -4,8 +4,6 @@
 // inverse of the URL builder, and a table of outputs derived by hand.
 const KEY: html.Name = option.unwrap(html.name("ticket"))
 
-const CLICK: html.Name = option.unwrap(html.name("click"))
-
 const EN: html.Name = option.unwrap(html.name("en"))
 
 const Q: html.Name = option.unwrap(html.name("q"))
@@ -1322,7 +1320,7 @@ fn emit(ctx: u64, mut out: Bytes, p: String) -> Result[bool, html.Error] {
         8 => {
             html.render(mut out, fn(mut h) {
                 html.button(mut h, fn(mut a) {
-                    html.on(mut a, CLICK, fn(mut e) {
+                    html.data_expression(mut a, option.unwrap(html.data_key("action")), fn(mut e) {
                         html.js(mut e, b"$x = ")
                         html.js_str(mut e, p)
                         html.js(mut e, b" + 1")
@@ -1333,7 +1331,7 @@ fn emit(ctx: u64, mut out: Bytes, p: String) -> Result[bool, html.Error] {
         9 => {
             html.render(mut out, fn(mut h) {
                 html.button(mut h, fn(mut a) {
-                    html.on(mut a, CLICK, fn(mut e) {
+                    html.data_expression(mut a, option.unwrap(html.data_key("action")), fn(mut e) {
                         html.js(mut e, b"@post('/a?q=")
                         html.js_uri(mut e, p)
                         html.js(mut e, b"&n=")
@@ -1348,10 +1346,11 @@ fn emit(ctx: u64, mut out: Bytes, p: String) -> Result[bool, html.Error] {
         10 => {
             html.render(mut out, fn(mut h) {
                 html.div(mut h, fn(mut a) {
-                    html.ds(mut a, Text, fn(mut e) {
+                    html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
                         html.js_str(mut e, p)
                     })
-                    html.ds_key(mut a, Class, KEY, fn(mut e) {
+                    html.data_expression(mut a, option.unwrap(html.data_key("state:active")), fn(
+                        mut e) {
                         html.js(mut e, b"$a == ")
                         html.js_str(mut e, p)
                     })
@@ -2000,7 +1999,6 @@ fn error_code(e: html.Error) -> u64 {
         Expression => 0,
         Style => 1,
         Script => 2,
-        DataName => 3,
         UrlPart => 4,
     }
 }
@@ -2746,7 +2744,7 @@ fn board_row(mut h: html.Writer, t: Ticket) {
     html.div(mut h, fn(mut a) {
         html.class(mut a, "ticket")
         html.data_u64(mut a, KEY, t.id)
-        html.on(mut a, CLICK, fn(mut e) {
+        html.data_expression(mut a, option.unwrap(html.data_key("action")), fn(mut e) {
             html.js(mut e, b"$_sel = ")
             html.js_u64(mut e, t.id)
         })
@@ -2862,23 +2860,23 @@ fn l5_escaping_table() -> Result[(), ()] {
     })
     // A string value in an expression: every byte JavaScript, HTML or Datastar reads.
     row(mut bad,
-        "<button data-on:click=\"$x = 'a\\u0027b\\u0022c\\u005cd\\u0024e\\u0040f\\u003cg\\u003eh\\u0026i\\u0060j\\u2028k\\u000al\\u2029\\u007f'\"></button>",
+        "<button data-action=\"$x = 'a\\u0027b\\u0022c\\u005cd\\u0024e\\u0040f\\u003cg\\u003eh\\u0026i\\u0060j\\u2028k\\u000al\\u2029\\u007f'\"></button>",
         fn(mut h) {
         html.button(mut h, fn(mut a) {
-            html.on(mut a, CLICK, fn(mut e) {
+            html.data_expression(mut a, option.unwrap(html.data_key("action")), fn(mut e) {
                 html.js(mut e, b"$x = ")
                 html.js_str(mut e, "a'b\"c\\d$e@f<g>h&i`j\u{2028}k\nl\u{2029}\u{7f}")
             })
         }, html.empty)
     })
     // Static code is escaped as attribute text; a negative number is parenthesized.
-    row(mut bad, "<div data-show=\"$a &amp;&amp; $b &lt; 2\" data-text=\"$n - (-5)\"></div>", fn(
-        mut h) {
+    row(mut bad, "<div data-visible=\"$a &amp;&amp; $b &lt; 2\" data-content=\"$n - (-5)\"></div>",
+        fn(mut h) {
         html.div(mut h, fn(mut a) {
-            html.ds(mut a, Show, fn(mut e) {
+            html.data_expression(mut a, option.unwrap(html.data_key("visible")), fn(mut e) {
                 html.js(mut e, b"$a && $b < 2")
             })
-            html.ds(mut a, Text, fn(mut e) {
+            html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
                 html.js(mut e, b"$n - ")
                 html.js_i64(mut e, 0 - 5)
             })
@@ -2924,7 +2922,7 @@ fn l5_escaping_table() -> Result[(), ()] {
     })
     // The board row of the README.
     row(mut bad,
-        "<div class=\"ticket\" data-ticket=\"17\" data-on:click=\"$_sel = 17\"><strong>#17 Fix &lt;login&gt;</strong></div>",
+        "<div class=\"ticket\" data-ticket=\"17\" data-action=\"$_sel = 17\"><strong>#17 Fix &lt;login&gt;</strong></div>",
         fn(mut h) {
         board_row(mut h, Ticket(id: 17, title: "Fix <login>"))
     })
@@ -2996,7 +2994,7 @@ fn l5_escaping_table() -> Result[(), ()] {
     })
     refused(mut bad, "template literal", Expression, fn(mut h) {
         html.div(mut h, fn(mut a) {
-            html.ds(mut a, Text, fn(mut e) {
+            html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
                 html.js(mut e, b"`")
                 html.js_str(mut e, "x")
                 html.js(mut e, b"`")
@@ -3005,7 +3003,7 @@ fn l5_escaping_table() -> Result[(), ()] {
     })
     refused(mut bad, "regular expression or comment", Expression, fn(mut h) {
         html.div(mut h, fn(mut a) {
-            html.ds(mut a, Text, fn(mut e) {
+            html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
                 html.js(mut e, b"$a / ")
                 html.js_str(mut e, "x")
             })
@@ -3013,14 +3011,14 @@ fn l5_escaping_table() -> Result[(), ()] {
     })
     refused(mut bad, "open literal", Expression, fn(mut h) {
         html.div(mut h, fn(mut a) {
-            html.ds(mut a, Text, fn(mut e) {
+            html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
                 html.js(mut e, b"'open")
             })
         }, html.empty)
     })
     refused(mut bad, "hole after a backslash", Expression, fn(mut h) {
         html.div(mut h, fn(mut a) {
-            html.ds(mut a, Text, fn(mut e) {
+            html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
                 html.js(mut e, b"'\\")
                 html.js_str(mut e, "x")
                 html.js(mut e, b"'")
@@ -3029,15 +3027,9 @@ fn l5_escaping_table() -> Result[(), ()] {
     })
     refused(mut bad, "URL component in code", Expression, fn(mut h) {
         html.div(mut h, fn(mut a) {
-            html.ds(mut a, Text, fn(mut e) {
+            html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
                 html.js_uri(mut e, "x")
             })
-        }, html.empty)
-    })
-    let handler = option.unwrap(html.name("on-click"))
-    refused(mut bad, "data name Datastar reads as a plugin", DataName, fn(mut h) {
-        html.div(mut h, fn(mut a) {
-            html.data(mut a, handler, "alert(1)")
         }, html.empty)
     })
     // Checked constructors return None; none has a sentinel value.
@@ -3087,4 +3079,36 @@ fn l6_svg_trees_read_back() -> Result[(), ()] {
     let mut config = std.prop.config()
     config.cases = 400
     std.prop.check(config, std.prop.list_of(std.prop.u64_in(0, 1000000), 24, 24), tree_law)
+}
+
+@test
+fn custom_elements_compose_in_the_document_buffer() -> Result[(), ()] {
+    for s in["plain", "-wrong", "X-widget", "x-w id", "x->", "annotation-xml", "color-profile",
+        "font-face", "font-face-src", "font-face-uri", "font-face-format", "font-face-name",
+        "missing-glyph"] {
+        assert(!given(html.custom_tag(string.from(s))))
+    }
+    for s in["onclick", "onload", "style", "data-init", "a=b", "a b", "a\""] {
+        assert(!given(html.custom_property(string.from(s))))
+    }
+    assert(!given(html.data_key("key\" hidden")))
+    let tag = option.unwrap(html.custom_tag("x-panel.2_v"))
+    let prop = option.unwrap(html.custom_property("item-label"))
+    let mut out: Bytes = list.new()
+    result.unwrap(html.render(mut out, fn(mut h) {
+        html.template(mut h, html.plain, fn(mut child) {
+            for n in 0u64 .. 3 {
+                if n != 1 {
+                    html.custom_element(mut child, tag, fn(mut p) {
+                        html.property(mut p, prop, "\"<&")
+                    }, html.plain, fn(mut child_writer) {
+                        html.text_u64(mut child_writer, n)
+                    })
+                }
+            }
+        })
+    }))
+    assert(out ==
+        b"<template><x-panel.2_v item-label=\"&quot;&lt;&amp;\">0</x-panel.2_v><x-panel.2_v item-label=\"&quot;&lt;&amp;\">2</x-panel.2_v></template>")
+    Ok(())
 }

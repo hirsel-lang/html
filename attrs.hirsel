@@ -320,11 +320,8 @@ pub fn idref_n(mut to: Attrs, which: IdRef, stem: Id, n: u64) {
     list.push(mut to.sink.out, b'"')
 }
 
-/// Adds `data-<key>`. Refused as `DataName` when Datastar would read the name as a plugin.
+/// Adds an HTML data attribute with a text value.
 pub fn data(mut to: Attrs, key: Name, v: String) {
-    if !key.data_ok {
-        refuse(mut to.sink, DataName)
-    }
     list.append(mut to.sink.out, b" data-")
     spell(mut to.sink.out, key)
     list.append(mut to.sink.out, b"=\"")
@@ -334,9 +331,6 @@ pub fn data(mut to: Attrs, key: Name, v: String) {
 
 /// As `data`, with the value in decimal.
 pub fn data_u64(mut to: Attrs, key: Name, n: u64) {
-    if !key.data_ok {
-        refuse(mut to.sink, DataName)
-    }
     list.append(mut to.sink.out, b" data-")
     spell(mut to.sink.out, key)
     list.append(mut to.sink.out, b"=\"")

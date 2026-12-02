@@ -1,97 +1,17 @@
 # hirsel.ai/html
 
 An HTML builder for Hirsel that writes into a buffer you own and picks the escaping from
-the type of each argument. The package is `hirsel.ai/html@1`: pure Hirsel,
+the type of each argument. The package is `hirsel.ai/html@2`: pure Hirsel,
 `authority: []`, and it depends on `std@1` only.
 
-## A board row
+## Custom elements and composition
 
-Before, with a writer that takes tag and attribute names as strings:
-
-```hirsel
-let mut id = string.new()
-string.push_u64(mut id, ticket.id)
-let mut select = string.from("$_sel = ")
-string.push(mut select, id)
-datastar.attr(mut h, "class", "ticket")
-datastar.attr(mut h, "data-ticket", id)
-datastar.attr(mut h, "data-on:click", select)
-datastar.open(mut h, "strong")
-datastar.text(mut h, "#")
-datastar.text(mut h, id)
-datastar.text(mut h, " ")
-datastar.text(mut h, ticket.title)
-datastar.close(mut h)
-```
-
-Two `String`s are built per row, the expression is a `String` like any other, and nothing
-stops `open` without `close`.
-
-After:
-
-```hirsel
-const TICKET: html.Name = option.unwrap(html.name("ticket"))
-const CLICK: html.Name = option.unwrap(html.name("click"))
-
-fn row(mut h: html.Writer, t: Ticket) {
-    html.div(mut h, fn(mut a) {
-        html.class(mut a, "ticket")
-        html.data_u64(mut a, TICKET, t.id)
-        html.on(mut a, CLICK, fn(mut e) {
-            html.js(mut e, b"$_sel = ")
-            html.js_u64(mut e, t.id)
-        })
-    }, fn(mut c) {
-        html.strong(mut c, html.plain, fn(mut s) {
-            html.text(mut s, "#")
-            html.text_u64(mut s, t.id)
-            html.text(mut s, " ")
-            html.text(mut s, t.title)
-        })
-    })
-}
-```
-
-```html
-<div class="ticket" data-ticket="17" data-on:click="$_sel = 17"><strong>#17 Fix &lt;login&gt;</strong></div>
-```
-
-No `String` is built. The id is formatted straight into the buffer, the title is escaped
-straight into it, and `div` writes its own end tag.
-
-### Why one function per element
-
-The same row with one `html.el` function and a closed enum of tags:
-
-```hirsel
-fn row(mut h: html.Writer, t: Ticket) {
-    html.el(mut h, Div, fn(mut a) {
-        html.class(mut a, "ticket")
-        html.data_u64(mut a, TICKET, t.id)
-        html.on(mut a, CLICK, fn(mut e) {
-            html.js(mut e, b"$_sel = ")
-            html.js_u64(mut e, t.id)
-        })
-    }, fn(mut c) {
-        html.el(mut c, Strong, html.plain, fn(mut s) {
-            html.text(mut s, "#")
-            html.text_u64(mut s, t.id)
-            html.text(mut s, " ")
-            html.text(mut s, t.title)
-        })
-    })
-}
-```
-
-Both are closed sets with no free-form tag string. The library uses one function per
-element because:
-
-- The call reads as the tag. `html.el(mut c, Strong, ...)` puts the one word that matters
-  third.
-- A void element has no children parameter. `html.br(mut h, html.plain)` cannot be given
-  content. With an enum, `Br` needs a second function or a run-time refusal.
-- Elements that are not like the others get their own signature: `html.textarea` takes its
-  text, `html.script` takes static bytes, `html.link` takes a resource URL.
+Check a tag with `html.custom_tag`. Render it with `html.custom_element`, passing
+separate callbacks for custom properties, ordinary HTML attributes and children.
+A `CustomAttrs` writer is available only on a custom element. Use `html.template`
+for inert content and `html.slot` for projection. Layouts accept a scoped child
+function. An ordinary Hirsel `if` or `for` inside that function writes directly into
+the document buffer. Use `html.markup` and `html.splice` for reusable rendered content.
 
 ## Writing
 
@@ -164,32 +84,12 @@ html.a(mut h, fn(mut a) {
 
 A segment that is empty, `.` or `..` is refused, and so is a segment after a query.
 
-### Datastar expressions
+### Application data attributes
 
-An expression is static code plus typed values:
-
-```hirsel
-html.on(mut a, CLICK, fn(mut e) {
-    html.js(mut e, b"@post('/assign?to=")
-    html.js_uri(mut e, name)
-    html.js(mut e, b"')")
-})
-```
-
-`html.js` takes `FrozenBytes`, which is what a `b"..."` literal is, so passing a `String`
-is a type error. `html.js_str` writes a value as a JavaScript string literal, or as the
-body of one the static code opened. Quotes, backslash, backtick, `&`, `<`, `>`, `$`, `@`,
-control characters, U+2028 and U+2029 are written as `\uXXXX`, so the value means the same
-to the HTML parser, to Datastar and to the JavaScript engine. `html.js_u64`, `html.js_i64`
-and `html.js_bool` write numbers and booleans.
-
-`html.js` follows the static code through strings. A backtick or a `/` outside a string
-is refused, since a template, a regular expression or a comment would hide what follows.
-An expression that ends inside a string is refused.
-
-`html.ds`, `html.ds_key` and `html.signal` write the other Datastar attributes. `html.data`
-refuses a name Datastar would read as a plugin, so `data-on-click` cannot be reached
-through it.
+`html.data_key` checks lowercase ASCII data attribute names, including colons.
+`html.data_value` escapes text and `html.data_expression` writes static JavaScript
+with typed literal holes. Choose keys in application code. A client library can
+assign executable semantics to a data attribute.
 
 ## SVG
 
@@ -317,16 +217,13 @@ and numbers, and is refused when it holds `url(`, `@import`, `expression(`, `<` 
   ignores it.
 - **Duplicate attributes are not checked.** A parser keeps the first. `html.iframe` writes
   `src` first for that reason.
-- **The Datastar plugin list is a snapshot of Datastar 1.** `html.data` refuses the names
-  that release reads as plugins. A later release with a new plugin name needs a new
-  release of this package.
 - **`mailto:` and `tel:` URLs are checked for scheme only.**
 - **A safe URL is safe to navigate to, not safe to trust.** `https://evil.example/` is a
   `SafeUrl`. An open redirect is the caller's concern.
 
 ## Laws
 
-`hirsel test .` runs six laws in `laws.hirsel`. Their oracles are written in the law file
+`hirsel test .` runs seven laws in `laws.hirsel`. Their oracles are written in the law file
 from the specifications, not taken from the library.
 
 1. A payload in any context changes no tag and no attribute name, and decodes to itself.

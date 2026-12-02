@@ -1,0 +1,118 @@
+/// The ASCII subset of PotentialCustomElementName, excluding WHATWG's reserved names.
+pub opaque type CustomTag {
+    spelling: String
+}
+
+pub fn custom_tag(take spelling: String) -> Option[CustomTag] {
+    {
+        let raw = string.as_bytes(spelling)
+        if list.len(raw) == 0 || raw[0] < b'a' || raw[0] > b'z' {
+            return None
+        }
+        let mut dash = false
+        for c in raw {
+            if c == b'-' {
+                dash = true
+            } else if !(c >= b'a' && c <= b'z' || int.is_ascii_digit(c) || c == b'_' || c == b'.') {
+                return None
+            }
+        }
+        if !dash || spelling == "annotation-xml" || spelling == "color-profile" || spelling ==
+            "font-face" || spelling == "font-face-src" || spelling == "font-face-uri" || spelling ==
+            "font-face-format" || spelling == "font-face-name" || spelling == "missing-glyph" {
+            return None
+        }
+    }
+    Some(CustomTag(spelling: take spelling))
+}
+
+pub fn tag_name(tag: CustomTag) -> View[String] in tag {
+    view tag.spelling
+}
+
+pub fn name_text(key: Name) -> String {
+    let mut out: Bytes = list.new()
+    spell(mut out, key)
+    result.unwrap(string.from_utf8(take out))
+}
+
+/// The suffix after data-. Colons and periods are valid inside extension keys.
+pub opaque type DataKey {
+    spelling: String
+}
+
+pub fn data_key(take spelling: String) -> Option[DataKey] {
+    {
+        let raw = string.as_bytes(spelling)
+        if list.len(raw) == 0 {
+            return None
+        }
+        for c in raw {
+            if !(c >= b'a' && c <= b'z' || int.is_ascii_digit(c) || c == b'-' || c == b'_' || c ==
+                b':' || c == b'.') {
+                return None
+            }
+        }
+    }
+    Some(DataKey(spelling: take spelling))
+}
+
+fn data_prefix(mut to: Attrs, key: DataKey) {
+    list.append(mut to.sink.out, b" data-")
+    list.append(mut to.sink.out, string.as_bytes(key.spelling))
+}
+
+pub fn data_value(mut to: Attrs, key: DataKey, value: String) {
+    data_prefix(mut to, key)
+    list.append(mut to.sink.out, b"=\"")
+    escape(mut to.sink.out, string.as_bytes(value), true)
+    list.push(mut to.sink.out, b'"')
+}
+
+pub opaque type CustomAttrs {
+    attrs: Attrs
+}
+
+pub opaque type CustomProperty {
+    spelling: String
+}
+
+/// A custom host's own spelling property. Event handlers, style and data directives have
+/// other value grammars and cannot be supplied through this writer.
+pub fn custom_property(take spelling: String) -> Option[CustomProperty] {
+    {
+        let raw = string.as_bytes(spelling)
+        if list.len(raw) == 0 || raw[0] < b'a' || raw[0] > b'z' || spells(raw, 0, b"on") || spells(
+            raw, 0, b"data-") || spelling == "style" || spelling == "is" || spelling == "xmlns" {
+            return None
+        }
+        for c in raw {
+            if !(c >= b'a' && c <= b'z' || int.is_ascii_digit(c) || c == b'-' || c == b'_') {
+                return None
+            }
+        }
+    }
+    Some(CustomProperty(spelling: take spelling))
+}
+
+pub fn property(mut to: CustomAttrs, key: CustomProperty, value: String) {
+    escaped_pair(mut to.attrs, key.spelling, value)
+}
+
+pub fn custom_element(mut h: Writer, tag: CustomTag, props: scoped fn(mut CustomAttrs),
+    attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, tag.spelling, scoped fn(mut to: Attrs) {
+        let mut properties = CustomAttrs(attrs: Attrs(sink: replace(mut to.sink, hollow())))
+        props(mut properties)
+        to.sink = replace(mut properties.attrs.sink, hollow())
+        attrs(mut to)
+    }, children)
+}
+
+pub fn template(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+    element(mut h, "template", attrs, children)
+}
+
+pub fn slot(mut h: Writer, attrs: scoped fn(mut Attrs), fallback: scoped fn(mut Writer)) {
+    element(mut h, "slot", attrs, fallback)
+}

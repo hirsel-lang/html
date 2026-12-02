@@ -1,4 +1,4 @@
-/// A Datastar expression under construction: static code, and values written as JavaScript
+/// A JavaScript expression under construction: static code, and values written as JavaScript
 /// literals.
 pub opaque type Expr {
     sink: Sink,
@@ -11,26 +11,8 @@ pub opaque type Css {
     sink: Sink
 }
 
-/// Datastar attributes that take an expression and no key.
-pub type Plugin =
-    Text
-    | Show
-    | Init
-    | Effect
-    | Class
-    | Signals
-    | Style
-    | OnIntersect
-    | OnInterval
-    | OnSignalPatch
-
-/// Datastar attributes that take a key and an expression: `data-class:selected`.
-pub type Keyed = Class | Signals | Computed | Style
-
-/// Datastar attributes whose value is a signal path.
-pub type SignalAttr = Bind | Ref | Indicator
-
-fn expression(mut to: Attrs, build: scoped fn(mut Expr)) {
+pub fn data_expression(mut to: Attrs, key: DataKey, build: scoped fn(mut Expr)) {
+    data_prefix(mut to, key)
     list.append(mut to.sink.out, b"=\"")
     let mut e = Expr(sink: replace(mut to.sink, hollow()), quote: 0u8, escaped: false)
     build(mut e)
@@ -38,58 +20,6 @@ fn expression(mut to: Attrs, build: scoped fn(mut Expr)) {
         refuse(mut e.sink, Expression)
     }
     to.sink = replace(mut e.sink, hollow())
-    list.push(mut to.sink.out, b'"')
-}
-
-/// Adds `data-on:<event>` with the expression `build` writes. A modifier is part of the
-/// name: `click__debounce.500ms`.
-pub fn on(mut to: Attrs, event: Name, build: scoped fn(mut Expr)) {
-    list.append(mut to.sink.out, b" data-on:")
-    spell(mut to.sink.out, event)
-    expression(mut to, build)
-}
-
-/// Adds a Datastar attribute with the expression `build` writes.
-pub fn ds(mut to: Attrs, which: Plugin, build: scoped fn(mut Expr)) {
-    let key = match which {
-        Text => " data-text",
-        Show => " data-show",
-        Init => " data-init",
-        Effect => " data-effect",
-        Class => " data-class",
-        Signals => " data-signals",
-        Style => " data-style",
-        OnIntersect => " data-on-intersect",
-        OnInterval => " data-on-interval",
-        OnSignalPatch => " data-on-signal-patch",
-    }
-    list.append(mut to.sink.out, string.as_bytes(key))
-    expression(mut to, build)
-}
-
-/// Adds a keyed Datastar attribute, `data-<plugin>:<key>`, with the expression `build`
-/// writes.
-pub fn ds_key(mut to: Attrs, which: Keyed, key: Name, build: scoped fn(mut Expr)) {
-    let prefix = match which {
-        Class => " data-class:",
-        Signals => " data-signals:",
-        Computed => " data-computed:",
-        Style => " data-style:",
-    }
-    list.append(mut to.sink.out, string.as_bytes(prefix))
-    spell(mut to.sink.out, key)
-    expression(mut to, build)
-}
-
-/// Adds `data-bind`, `data-ref` or `data-indicator` with a signal path.
-pub fn signal(mut to: Attrs, which: SignalAttr, path: Name) {
-    let key = match which {
-        Bind => " data-bind=\"",
-        Ref => " data-ref=\"",
-        Indicator => " data-indicator=\"",
-    }
-    list.append(mut to.sink.out, string.as_bytes(key))
-    spell(mut to.sink.out, path)
     list.push(mut to.sink.out, b'"')
 }
 
@@ -124,7 +54,7 @@ fn hex4(mut out: Bytes, c: u8) {
 }
 
 // A string body no layer can read as anything else: no quote or backslash for JavaScript,
-// no `&`, `<` or `>` for HTML, no `$` or `@` for Datastar's rewriting, and no line break.
+// no `&`, `<` or `>` for HTML, no `$` or `@` for expression preprocessors, and no line break.
 fn js_body(mut out: Bytes, raw: Bytes) {
     let n = list.len(raw)
     let mut k: u64 = 0

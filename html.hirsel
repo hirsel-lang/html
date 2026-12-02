@@ -1,11 +1,10 @@
 /// Why a render appended nothing.
-/// `Expression`: a Datastar expression's literal text left a string open, used a backtick
+/// `Expression`: a JavaScript expression's literal text left a string open, used a backtick
 /// or a `/` outside a string, or put a hole where the string state is unknown.
 /// `Style`: a `style` literal held `<`, `\`, `url(`, `@import` or `expression(`.
 /// `Script`: a script or style body held a line break, its own end tag or `<!--`.
-/// `DataName`: a `data-*` name is one Datastar reads as a plugin.
 /// `UrlPart`: a URL part was `.`, `..` or empty, or followed a query or fragment it cannot follow.
-pub type Error = Expression | Style | Script | DataName | UrlPart
+pub type Error = Expression | Style | Script | UrlPart
 
 type Sink {
     out: Bytes,
@@ -34,7 +33,6 @@ pub opaque type Markup {
 pub opaque type Name {
     raw: Inline[u8, 48],
     len: u8,
-    data_ok: bool
 }
 
 /// An element id: `[A-Za-z][A-Za-z0-9_.:-]*`.
@@ -133,24 +131,6 @@ fn holds(raw: Bytes, word: Bytes) -> bool {
     false
 }
 
-// Datastar reads `data-<plugin>`, and `data-<plugin>` followed by a key or modifier, as a
-// plugin. Older releases separated the key with `-`, so any separator after the name counts.
-fn claimed(raw: Bytes, plugin: Bytes) -> bool {
-    let n = list.len(plugin)
-    spells(raw, 0, plugin) && (list.len(raw) == n || !alnum(raw[n]))
-}
-
-fn plugin_name(raw: Bytes) -> bool {
-    claimed(raw, b"on") || claimed(raw, b"init") || claimed(raw, b"effect") || claimed(raw,
-        b"text") || claimed(raw, b"show") || claimed(raw, b"attr") || claimed(raw, b"class") ||
-        claimed(raw, b"style") || claimed(raw, b"computed") || claimed(raw, b"signals") || claimed(
-        raw, b"bind") || claimed(raw, b"ref") || claimed(raw, b"indicator") || claimed(raw,
-        b"json") || claimed(raw, b"ignore") || claimed(raw, b"preserve") || claimed(raw,
-        b"animate") || claimed(raw, b"custom") || claimed(raw, b"persist") || claimed(raw,
-        b"query") || claimed(raw, b"replace") || claimed(raw, b"scroll") || claimed(raw, b"view") ||
-        claimed(raw, b"match") || claimed(raw, b"star") || claimed(raw, b"rocket")
-}
-
 pkg fn spell_id(mut out: Bytes, v: Id) {
     list.append(mut out, string.as_bytes(v.raw))
 }
@@ -183,7 +163,7 @@ pub fn name(v: String) -> Option[Name] {
         }
         buf[k] = c
     }
-    Some(Name(raw: buf, len: int.narrow(n), data_ok: !plugin_name(src)))
+    Some(Name(raw: buf, len: int.narrow(n)))
 }
 
 fn id_text(raw: Bytes) -> bool {
@@ -214,12 +194,12 @@ pub fn id(take v: String) -> Option[Id] {
 
 /// Replaces the id's text with `v` when `v` is a valid id, reusing its storage, so one
 /// scratch id serves many rows. False leaves the id unchanged.
-pub fn id_set(mut slot: Id, v: String) -> bool {
+pub fn id_set(mut target_id: Id, v: String) -> bool {
     if !id_text(string.as_bytes(v)) {
         return false
     }
-    string.truncate(mut slot.raw, 0)
-    string.push(mut slot.raw, v)
+    string.truncate(mut target_id.raw, 0)
+    string.push(mut target_id.raw, v)
     true
 }
 
