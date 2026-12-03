@@ -173,7 +173,7 @@ fn real(mut out: Bytes, x: f64) {
     if negative && coefficient != 0 {
         list.push(mut out, b'-')
     }
-    let mut digits: Inline[u8, 64] =[0; 64]
+    let mut digits: Inline[u8, 64] = [0; 64]
     let start = int.radix_digits(coefficient, 10, mut digits)
     let count = 64 - start
     if power >= 0 {
@@ -341,7 +341,7 @@ pub fn paint(mut to: html.Attrs, which: PaintAttr, v: Paint) {
         },
         Rgb(red, green, blue) => {
             list.push(mut out, b'#')
-            for channel in[red, green, blue] {
+            for channel in [red, green, blue] {
                 let (high, low) = std.hex.encode_byte(channel, false)
                 list.push(mut out, high)
                 list.push(mut out, low)

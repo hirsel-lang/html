@@ -19,7 +19,8 @@ pub opaque type Writer {
 
 /// The attributes of the start tag being written.
 pub opaque type Attrs {
-    sink: Sink
+    sink: Sink,
+    skip_lang: bool
 }
 
 /// A rendered fragment kept to splice later. Only `markup` makes one.
@@ -88,7 +89,7 @@ fn escape(mut out: Bytes, raw: Bytes, quoted: bool) {
 }
 
 fn decimal(mut out: Bytes, n: u64) {
-    let mut digits: Inline[u8, 64] =[0; 64]
+    let mut digits: Inline[u8, 64] = [0; 64]
     let start = int.radix_digits(n, 10, mut digits)
     list.reserve(mut out, 64 - start)
     let _ = bytebuf.append_inline(mut out, digits, start, 64)
@@ -154,7 +155,7 @@ pub fn name(v: String) -> Option[Name] {
     if n == 0 || n > 48 {
         return None
     }
-    let mut buf: Inline[u8, 48] =[0; 48]
+    let mut buf: Inline[u8, 48] = [0; 48]
     for k in 0u64 .. n {
         let c = src[k]
         let letter = int.is_ascii_alpha(c) || c == b'_'
@@ -229,15 +230,23 @@ pub fn render(mut out: Bytes, body: scoped fn(mut Writer)) -> Result[(), Error] 
     finish(mut out, entry, take h)
 }
 
-/// Appends a whole document: the doctype, `<html lang>`, a `<head>` that starts with the
-/// UTF-8 charset and the escaped title, and a `<body>`. Fails and allocates as `render`.
-pub fn document(mut out: Bytes, lang: Name, heading: String, head: scoped fn(mut Writer),
-    body: scoped fn(mut Writer)) -> Result[(), Error] {
+/// Appends a whole document: the doctype, `<html lang ...>` with the attributes `html_attrs`
+/// writes, a `<head>` that starts with the UTF-8 charset and the escaped title, and a `<body>`.
+/// The `lang` parameter is written first and takes precedence: any `Lang` attribute written in
+/// `html_attrs` is ignored so duplicate `lang` attributes are never emitted. Fails and
+/// allocates as `render`.
+pub fn document_with_attrs(mut out: Bytes, lang: Name, html_attrs: scoped fn(mut Attrs),
+    heading: String, head: scoped fn(mut Writer), body: scoped fn(mut Writer)) -> Result[(),
+    Error] {
     let entry = list.len(out)
     let mut h = begin(mut out)
     list.append(mut h.sink.out, b"<!doctype html><html lang=\"")
     spell(mut h.sink.out, lang)
-    list.append(mut h.sink.out, b"\"><head><meta charset=\"utf-8\"><title>")
+    list.push(mut h.sink.out, b'"')
+    let mut to = Attrs(sink: replace(mut h.sink, hollow()), skip_lang: true)
+    html_attrs(mut to)
+    h.sink = replace(mut to.sink, hollow())
+    list.append(mut h.sink.out, b"><head><meta charset=\"utf-8\"><title>")
     escape(mut h.sink.out, string.as_bytes(heading), false)
     list.append(mut h.sink.out, b"</title>")
     head(mut h)
@@ -245,6 +254,13 @@ pub fn document(mut out: Bytes, lang: Name, heading: String, head: scoped fn(mut
     body(mut h)
     list.append(mut h.sink.out, b"</body></html>")
     finish(mut out, entry, take h)
+}
+
+/// Appends a whole document: the doctype, `<html lang>`, a `<head>` that starts with the
+/// UTF-8 charset and the escaped title, and a `<body>`. Fails and allocates as `render`.
+pub fn document(mut out: Bytes, lang: Name, heading: String, head: scoped fn(mut Writer),
+    body: scoped fn(mut Writer)) -> Result[(), Error] {
+    document_with_attrs(mut out, lang, plain, heading, head, body)
 }
 
 /// Renders `body` into a fresh buffer and seals it. Fails as `render`.
@@ -295,7 +311,7 @@ pub fn empty(mut h: Writer) {}
 fn start_tag(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs)) {
     list.push(mut h.sink.out, b'<')
     list.append(mut h.sink.out, string.as_bytes(tag))
-    let mut to = Attrs(sink: replace(mut h.sink, hollow()))
+    let mut to = Attrs(sink: replace(mut h.sink, hollow()), skip_lang: false)
     attrs(mut to)
     h.sink = replace(mut to.sink, hollow())
     list.push(mut h.sink.out, b'>')

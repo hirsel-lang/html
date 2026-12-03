@@ -175,7 +175,12 @@ pub fn attr(mut to: Attrs, which: TextAttr, v: String) {
         Value => "value",
         Placeholder => "placeholder",
         FieldName => "name",
-        Lang => "lang",
+        Lang => {
+            if to.skip_lang {
+                return
+            }
+            "lang"
+        },
         Label => "label",
         Datetime => "datetime",
         Accept => "accept",

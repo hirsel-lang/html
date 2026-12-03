@@ -298,7 +298,7 @@ pub fn iframe(mut h: Writer, v: ResourceUrl, attrs: scoped fn(mut Attrs)) {
     list.append(mut h.sink.out, b"<iframe src=\"")
     escape(mut h.sink.out, bytebuf.as_bytes(v.raw), true)
     list.push(mut h.sink.out, b'"')
-    let mut to = Attrs(sink: replace(mut h.sink, hollow()))
+    let mut to = Attrs(sink: replace(mut h.sink, hollow()), skip_lang: false)
     attrs(mut to)
     h.sink = replace(mut to.sink, hollow())
     list.append(mut h.sink.out, b"></iframe>")

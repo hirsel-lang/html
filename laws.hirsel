@@ -6,6 +6,12 @@ const KEY: html.Name = option.unwrap(html.name("ticket"))
 
 const EN: html.Name = option.unwrap(html.name("en"))
 
+const NONCE: html.Name = option.unwrap(html.name("nonce"))
+
+const THEME: html.Name = option.unwrap(html.name("theme"))
+
+const COLOR_SCHEME: html.Name = option.unwrap(html.name("color-scheme"))
+
 const Q: html.Name = option.unwrap(html.name("q"))
 
 const IMG: html.Name = option.unwrap(html.name("img"))
@@ -16,7 +22,7 @@ const MARK: String = "Zq7"
 // What `out` holds before a render, so a refused render can be seen to restore it.
 const SEED: String = "seed<"
 
-const CONTEXTS: u64 = 16
+const CONTEXTS: u64 = 17
 
 const CORPUS: u64 = 66
 
@@ -1233,8 +1239,8 @@ fn drive(law: fn(String) -> Result[(), String]) -> Result[(), ()] {
     }
     let mut config = std.prop.config()
     config.cases = 400
-    std.prop.check(config, std.prop.map(std.prop.list_of(std.prop.u64_in(0, PIECES - 1), 0, 10),
-        assemble), law)?
+    std.prop.check(config,
+        std.prop.map(std.prop.list_of(std.prop.u64_in(0, PIECES - 1), 0, 10), assemble), law)?
     std.prop.check(config, std.prop.string_of(std.prop.char_in('\0', '\u{2100}'), 0, 16), law)
 }
 
@@ -1432,7 +1438,7 @@ fn emit(ctx: u64, mut out: Bytes, p: String) -> Result[bool, html.Error] {
                 })
             })?
         },
-        _ => {
+        15 => {
             let Some(anchor) = html.id(owned(p)) else {
                 return Ok(false)
             }
@@ -1449,6 +1455,22 @@ fn emit(ctx: u64, mut out: Bytes, p: String) -> Result[bool, html.Error] {
                         html.svg.paint_server(mut a, Stroke, anchor)
                     }, html.empty)
                 })
+            })?
+        },
+        _ => {
+            html.document_with_attrs(mut out, EN, fn(mut a) {
+                html.data(mut a, NONCE, p)
+                html.data(mut a, THEME, p)
+                html.data(mut a, COLOR_SCHEME, p)
+                html.class(mut a, p)
+                html.dir(mut a, Ltr)
+                html.attr(mut a, Lang, p)
+            }, p, fn(mut h) {
+                html.meta(mut h, KEY, p)
+            }, fn(mut b) {
+                html.span_text(mut b, fn(mut a) {
+                    html.attr(mut a, Lang, p)
+                }, p)
             })?
         },
     }
@@ -1468,7 +1490,7 @@ fn must_render(ctx: u64, p: String) -> bool {
     if ctx == 7 {
         return p != "" && p != "." && p != ".."
     }
-    ctx < 11 || ctx == 13
+    ctx < 11 || ctx == 13 || ctx == 16
 }
 
 // What a parser makes of the payload once decoded: U+0000 is written as U+FFFD.
@@ -1532,8 +1554,8 @@ fn compare(ctx: u64, p: String) -> Result[List[Bytes], String] {
                 if verbatim(ctx) {
                     let mut expected = dup(list.slice(want.slots[k], 0, at))
                     list.append(mut expected, payload)
-                    list.append(mut expected, list.slice(want.slots[k], at + 3, list.len(
-                        want.slots[k])))
+                    list.append(mut expected,
+                        list.slice(want.slots[k], at + 3, list.len(want.slots[k])))
                     if got.slots[k] != expected {
                         return Error(note(ctx, "the decoded value is not the payload"))
                     }
@@ -1746,8 +1768,8 @@ fn url_law(p: String) -> Result[(), String] {
             if !allowed_scheme(scheme) {
                 return Error(string.from("url: a browser reads a scheme that is not allowed"))
             }
-            if (word_is(scheme, "http") || word_is(scheme, "https")) && !names_host(raw, list.len(
-                scheme) + 1) {
+            if (word_is(scheme, "http") || word_is(scheme, "https")) && !names_host(raw,
+                list.len(scheme) + 1) {
                 return Error(string.from("url: http without //host takes its host from the page"))
             }
         },
@@ -2200,7 +2222,7 @@ fn dress(mut a: html.Attrs, kind: u64, n: u64) {
             html.svg.num(mut a, Y2, number_of(n + 3))
             html.svg.gradient_transform(mut a, fn(mut t) {
                 html.svg.scale(mut t, number_of(n), number_of(n + 1))
-                html.svg.matrix(mut t,[number_of(n), number_of(n + 1), number_of(n + 2), number_of(
+                html.svg.matrix(mut t, [number_of(n), number_of(n + 1), number_of(n + 2), number_of(
                     n + 3), number_of(n + 4), number_of(n + 5)])
             })
             html.svg.spread(mut a, Reflect)
@@ -3034,21 +3056,21 @@ fn l5_escaping_table() -> Result[(), ()] {
     })
     // Checked constructors return None; none has a sentinel value.
     if given(html.name("")) || given(html.name("a b")) || given(html.name("x\"y")) || given(
-        html.name("9a")) || given(html.name("a=b")) || given(html.name("a>b")) || given(html.name(
-        "a123456789b123456789c123456789d123456789e12345678")) || !given(html.name(
-        "click__debounce.500ms")) {
+        html.name("9a")) || given(html.name("a=b")) || given(html.name("a>b")) || given(
+        html.name("a123456789b123456789c123456789d123456789e12345678")) || !given(
+        html.name("click__debounce.500ms")) {
         string.push(mut bad, "\nhtml.name admits the wrong set")
     }
-    if given(html.id(string.from(""))) || given(html.id(string.from("a b"))) || given(html.id(
-        string.from("1a"))) || given(html.id(string.from("a\"b"))) || !given(html.id(string.from(
-        "row-7:a.b_c"))) {
+    if given(html.id(string.from(""))) || given(html.id(string.from("a b"))) || given(
+        html.id(string.from("1a"))) || given(html.id(string.from("a\"b"))) || !given(
+        html.id(string.from("row-7:a.b_c"))) {
         string.push(mut bad, "\nhtml.id admits the wrong set")
     }
     if given(html.asset(b"//evil.example/x.js")) || given(html.asset(b"http://example.com/x.js")) ||
         given(html.asset(b"javascript:alert(1)")) || given(html.asset(b"/a b.js")) || given(
-        html.asset(b"x.js")) || given(html.asset(b"https:evil.example/x.js")) || given(html.asset(
-        b"/\\evil.example/x.js")) || given(html.asset(b"/a\n.js")) || given(html.asset(b"")) ||
-        !given(html.asset(b"/app.js")) {
+        html.asset(b"x.js")) || given(html.asset(b"https:evil.example/x.js")) || given(
+        html.asset(b"/\\evil.example/x.js")) || given(html.asset(b"/a\n.js")) || given(
+        html.asset(b"")) || !given(html.asset(b"/app.js")) {
         string.push(mut bad, "\nhtml.asset admits the wrong set")
     }
     if bad != "" {
@@ -3067,8 +3089,8 @@ fn l5_escaping_table() -> Result[(), ()] {
 fn l6_svg_trees_read_back() -> Result[(), ()] {
     let fixed = tokenize(string.as_bytes(
         "<svg viewbox=\"0 0 1 1\"><clippath></clippath><foreignobject><p>x</p></foreignobject><title>&lt;</title></svg><title>&lt;</title>"))
-    let broken = tokenize(string.as_bytes(
-        "<svg><g><path d=\"M0 0\"/><text><![CDATA[<b>]]></text><div></div>"))
+    let broken = tokenize(
+        string.as_bytes("<svg><g><path d=\"M0 0\"/><text><![CDATA[<b>]]></text><div></div>"))
     if fixed.shape != string.as_bytes(
         "<\u{2}svg viewBox\u{1}><\u{2}clipPath></\u{2}clipPath><\u{2}foreignObject><p>T</p></\u{2}foreignObject><\u{2}title>T</\u{2}title></\u{2}svg><title>T</title>") ||
         !fixed.respelled || broken.shape != string.as_bytes(
@@ -3083,12 +3105,12 @@ fn l6_svg_trees_read_back() -> Result[(), ()] {
 
 @test
 fn custom_elements_compose_in_the_document_buffer() -> Result[(), ()] {
-    for s in["plain", "-wrong", "X-widget", "x-w id", "x->", "annotation-xml", "color-profile",
+    for s in ["plain", "-wrong", "X-widget", "x-w id", "x->", "annotation-xml", "color-profile",
         "font-face", "font-face-src", "font-face-uri", "font-face-format", "font-face-name",
         "missing-glyph"] {
         assert(!given(html.custom_tag(string.from(s))))
     }
-    for s in["onclick", "onload", "style", "data-init", "a=b", "a b", "a\""] {
+    for s in ["onclick", "onload", "style", "data-init", "a=b", "a b", "a\""] {
         assert(!given(html.custom_property(string.from(s))))
     }
     assert(!given(html.data_key("key\" hidden")))
@@ -3110,5 +3132,98 @@ fn custom_elements_compose_in_the_document_buffer() -> Result[(), ()] {
     }))
     assert(out ==
         b"<template><x-panel.2_v item-label=\"&quot;&lt;&amp;\">0</x-panel.2_v><x-panel.2_v item-label=\"&quot;&lt;&amp;\">2</x-panel.2_v></template>")
+    Ok(())
+}
+
+@test
+fn document_with_attrs_renders_and_protects_root_element() -> Result[(), ()] {
+    // 1. Valid root attributes render on `<html lang="en" ...>` with full HTML attribute escaping.
+    let mut with_attrs: Bytes = list.new()
+    result.unwrap(html.document_with_attrs(mut with_attrs, EN, fn(mut a) {
+        html.data(mut a, NONCE, "n\"<>&\n\r")
+        html.data(mut a, THEME, "slate")
+        html.data(mut a, COLOR_SCHEME, "dark & high-contrast")
+        html.class(mut a, "app \"root\" <x>")
+        html.dir(mut a, Rtl)
+    }, "Title & <head>", fn(mut h) {
+        html.meta(mut h, KEY, "v")
+    }, fn(mut b) {
+        html.p_text(mut b, html.plain, "ok")
+    }))
+    assert(with_attrs ==
+        b"<!doctype html><html lang=\"en\" data-nonce=\"n&quot;&lt;&gt;&amp;&#10;&#13;\" data-theme=\"slate\" data-color-scheme=\"dark &amp; high-contrast\" class=\"app &quot;root&quot; &lt;x&gt;\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>Title &amp; &lt;head&gt;</title><meta name=\"ticket\" content=\"v\"></head><body><p>ok</p></body></html>")
+    // 2. Empty `html_attrs` produces byte-identical output to `html.document`.
+    let mut plain_doc: Bytes = list.new()
+    let mut plain_attrs_doc: Bytes = list.new()
+    let mut empty_closure_doc: Bytes = list.new()
+    let sheet = option.unwrap(html.asset(b"/app.css"))
+    result.unwrap(html.document(mut plain_doc, EN, "A & B", fn(mut h) {
+        html.link(mut h, Stylesheet, sheet)
+    }, fn(mut b) {
+        html.p_text(mut b, html.plain, "x")
+    }))
+    result.unwrap(html.document_with_attrs(mut plain_attrs_doc, EN, html.plain, "A & B", fn(mut h) {
+        html.link(mut h, Stylesheet, sheet)
+    }, fn(mut b) {
+        html.p_text(mut b, html.plain, "x")
+    }))
+    result.unwrap(html.document_with_attrs(mut empty_closure_doc, EN, fn(mut _a) {}, "A & B", fn(
+        mut h) {
+        html.link(mut h, Stylesheet, sheet)
+    }, fn(mut b) {
+        html.p_text(mut b, html.plain, "x")
+    }))
+    assert(plain_attrs_doc == plain_doc)
+    assert(empty_closure_doc == plain_doc)
+    // 3. Hostile attribute names are refused by the checked constructors; hostile values
+    // cannot break out of `<html ...>`, verified against the WHATWG HTML tokenizer oracle.
+    for bad_name in ["", "nonce\" onload=1", "a>b", "a=b", "a b", "1theme"] {
+        assert(!given(html.name(bad_name)))
+    }
+    for bad_key in ["", "nonce\" onload=1", "a>b", "a=b", "a b", "Theme"] {
+        assert(!given(html.data_key(string.from(bad_key))))
+    }
+    let hostile = "\" onload=\"alert(1)\"><script>alert(1)</script>&"
+    let mut injected: Bytes = list.new()
+    result.unwrap(html.document_with_attrs(mut injected, EN, fn(mut a) {
+        html.data(mut a, NONCE, hostile)
+        html.class(mut a, hostile)
+    }, "T", html.empty, html.empty))
+    let tok = tokenize(injected)
+    assert(tok.shape == string.as_bytes(
+        "<!doctype><html lang\u{1} data-nonce\u{1} class\u{1}><head><meta charset\u{1}><title>T</title></head><body></body></html>"))
+    assert(list.len(tok.slots) == 5)
+    assert(tok.slots[0] == b"en")
+    assert(tok.slots[1] == string.as_bytes(hostile))
+    assert(tok.slots[2] == string.as_bytes(hostile))
+    assert(tok.slots[3] == b"utf-8")
+    assert(tok.slots[4] == b"T")
+    // 4. Duplicate `lang` inside `html_attrs` is ignored so the required `lang` parameter
+    // takes deterministic precedence without emitting duplicate `lang` attributes, while
+    // `Lang` on inner elements in `<body>` still renders normally.
+    let mut dup_lang: Bytes = list.new()
+    result.unwrap(html.document_with_attrs(mut dup_lang, EN, fn(mut a) {
+        html.attr(mut a, Lang, "fr")
+        html.data(mut a, THEME, "light")
+        html.attr(mut a, Lang, "de")
+    }, "T", html.empty, fn(mut b) {
+        html.span_text(mut b, fn(mut a) {
+            html.attr(mut a, Lang, "fr")
+        }, "bonjour")
+    }))
+    assert(dup_lang ==
+        b"<!doctype html><html lang=\"en\" data-theme=\"light\"><head><meta charset=\"utf-8\"><title>T</title></head><body><span lang=\"fr\">bonjour</span></body></html>")
+    // 5. A refused attribute inside `html_attrs` fails cleanly and restores `out` to its entry bytes.
+    let mut guarded = dup(string.as_bytes(SEED))
+    let bad_style = html.document_with_attrs(mut guarded, EN, fn(mut a) {
+        html.data(mut a, THEME, "dark")
+        html.style(mut a, fn(mut s) {
+            html.css(mut s, b"background:url(x)")
+        })
+    }, "T", html.empty, html.empty)
+    let Error(Style) = bad_style else {
+        fail("expected Style refusal from html_attrs")
+    }
+    assert(guarded == string.as_bytes(SEED))
     Ok(())
 }

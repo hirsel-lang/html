@@ -24,8 +24,13 @@ html.render(mut out, fn(mut h) {
 
 `html.render` appends a fragment to `out`. `html.document` appends a whole page: the
 doctype, `<html lang>`, a `<head>` that starts with the charset and the title, and a
-`<body>`. Both return `Result[(), html.Error]`. When any call inside is refused, the
-result is that `Error` and `out` is back at its entry length.
+`<body>`. `html.document_with_attrs(mut out, lang, html_attrs, heading, head, body)` adds
+validated, escaped attributes to the root `<html>` element through the same `Attrs` writer
+(e.g. `data-nonce`, `data-theme`, `data-color-scheme`, `class`, `dir`); the required `lang`
+argument is written first and takes precedence, so any `Lang` attribute inside `html_attrs`
+is ignored instead of emitting a duplicate `lang`. All three return `Result[(), html.Error]`.
+When any call inside is refused, the result is that `Error` and `out` is back at its entry
+length.
 
 Every child-taking element is `html.<tag>(mut h, attrs, children)`. `attrs` and `children`
 are scoped functions; `html.plain` is the attribute list that adds nothing and
@@ -223,7 +228,7 @@ and numbers, and is refused when it holds `url(`, `@import`, `expression(`, `<` 
 
 ## Laws
 
-`hirsel test .` runs seven laws in `laws.hirsel`. Their oracles are written in the law file
+`hirsel test .` runs eight laws in `laws.hirsel`. Their oracles are written in the law file
 from the specifications, not taken from the library.
 
 1. A payload in any context changes no tag and no attribute name, and decodes to itself.
