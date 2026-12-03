@@ -55,20 +55,28 @@ is only ever made by this library's own writers.
 | Boolean attribute | `bool` | present or absent |
 | Enumerated attribute | an enum (`InputType`, `Method`, `Target`, ...) | its keyword |
 | Attribute or event name | `html.Name` from `html.name` | checked `[A-Za-z_][A-Za-z0-9_.-]*`, at most 48 bytes |
+| Metadata name or property | `html.MetaKey` from `html.meta_key` | colon-separated `[A-Za-z_][A-Za-z0-9_.-]*` segments, at most 64 bytes |
 | Id | `html.Id` from `html.id` | checked `[A-Za-z][A-Za-z0-9_.:-]*` |
 | URL (`href`, `src`, `action`, `formaction`, `poster`, `cite`) | `html.SafeUrl` from `html.url` | relative, or `http`, `https`, `mailto`, `tel` |
 | Script, style or frame URL | `html.ResourceUrl` from `html.asset` | static; `/path` or `https://host/...` |
 | Code (`html.js`, `html.css`, `html.script`, `html.style_block`) | `FrozenBytes` | as given, after a check |
 
-`html.name`, `html.id`, `html.url` and `html.asset` return `Option`. None of the types they
-return has another constructor.
+`html.name`, `html.meta_key`, `html.id`, `html.url` and `html.asset` return `Option`. None of
+the types they return has another constructor.
 
-`html.name` is a function a constant can call, so a name is checked when the package is
-built:
+`html.name` and `html.meta_key` are functions a constant can call, so names and metadata keys
+are checked when the package is built:
 
 ```hirsel
 const TICKET: html.Name = option.unwrap(html.name("ticket"))
+const OG_TITLE: html.MetaKey = option.unwrap(html.meta_key("og:title"))
+const TWITTER_CARD: html.MetaKey = option.unwrap(html.meta_key("twitter:card"))
 ```
+
+Use `html.meta` for `Name`-keyed `<meta name content>`, `html.meta_name` for colon-delimited
+`<meta name content>` (such as `twitter:card`), `html.meta_property` for `<meta property content>`
+(such as `og:title`), `html.link(mut h, Canonical, asset)` for a static `<link rel="canonical">`,
+and `html.link_canonical(mut h, url)` for a dynamic `SafeUrl` canonical link.
 
 ### URLs
 
@@ -228,7 +236,7 @@ and numbers, and is refused when it holds `url(`, `@import`, `expression(`, `<` 
 
 ## Laws
 
-`hirsel test .` runs eight laws in `laws.hirsel`. Their oracles are written in the law file
+`hirsel test .` runs nine laws in `laws.hirsel`. Their oracles are written in the law file
 from the specifications, not taken from the library.
 
 1. A payload in any context changes no tag and no attribute name, and decodes to itself.

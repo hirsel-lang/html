@@ -22,7 +22,7 @@ pub opaque type UrlTail {
 pub type UrlAttr = Href | Src | Action | Formaction | Poster | Cite
 
 /// How a `link` uses its resource.
-pub type LinkRel = Stylesheet | Icon | Manifest | Modulepreload
+pub type LinkRel = Stylesheet | Icon | Manifest | Modulepreload | Canonical
 
 /// How a script loads.
 pub type ScriptLoad = Blocking | Defer | Async | Module
@@ -272,11 +272,20 @@ pub fn link(mut h: Writer, how: LinkRel, v: ResourceUrl) {
         Icon => "icon",
         Manifest => "manifest",
         Modulepreload => "modulepreload",
+        Canonical => "canonical",
     }
     list.append(mut h.sink.out, b"<link rel=\"")
     list.append(mut h.sink.out, string.as_bytes(word))
     list.append(mut h.sink.out, b"\" href=\"")
     escape(mut h.sink.out, bytebuf.as_bytes(v.raw), true)
+    list.append(mut h.sink.out, b"\">")
+}
+
+/// `<link rel="canonical" href>` for a dynamic `SafeUrl`. Use `link(mut h, Canonical, v)`
+/// when the URL is a static `ResourceUrl`.
+pub fn link_canonical(mut h: Writer, v: SafeUrl) {
+    list.append(mut h.sink.out, b"<link rel=\"canonical\" href=\"")
+    escape(mut h.sink.out, string.as_bytes(v.raw), true)
     list.append(mut h.sink.out, b"\">")
 }
 

@@ -16,6 +16,16 @@ const Q: html.Name = option.unwrap(html.name("q"))
 
 const IMG: html.Name = option.unwrap(html.name("img"))
 
+const OG_SITE_NAME: html.MetaKey = option.unwrap(html.meta_key("og:site_name"))
+
+const OG_TITLE: html.MetaKey = option.unwrap(html.meta_key("og:title"))
+
+const OG_IMAGE_SECURE_URL: html.MetaKey = option.unwrap(html.meta_key("og:image:secure_url"))
+
+const TWITTER_CARD: html.MetaKey = option.unwrap(html.meta_key("twitter:card"))
+
+const ARTICLE_PUBLISHED_TIME: html.MetaKey = option.unwrap(html.meta_key("article:published_time"))
+
 // The benign payload. It needs no escaping in any context.
 const MARK: String = "Zq7"
 
@@ -1287,6 +1297,8 @@ fn emit(ctx: u64, mut out: Bytes, p: String) -> Result[bool, html.Error] {
         4 => {
             html.document(mut out, EN, p, fn(mut h) {
                 html.meta(mut h, KEY, p)
+                html.meta_name(mut h, TWITTER_CARD, p)
+                html.meta_property(mut h, OG_TITLE, p)
             }, fn(mut b) {
                 html.select(mut b, html.plain, fn(mut c) {
                     html.option(mut c, fn(mut a) {
@@ -1379,6 +1391,7 @@ fn emit(ctx: u64, mut out: Bytes, p: String) -> Result[bool, html.Error] {
                 html.img(mut h, fn(mut a) {
                     html.url_attr(mut a, Src, target)
                 })
+                html.link_canonical(mut h, target)
             })?
         },
         12 => {
@@ -1599,8 +1612,51 @@ fn name_law(p: String) -> Result[(), String] {
     Ok(())
 }
 
+// A run-time metadata key: when `html.meta_key` accepts `p`, both `<meta name>` and
+// `<meta property>` tokenize with that exact attribute value, and any colon-containing
+// key remains rejected by `html.name`.
+fn meta_key_law(p: String) -> Result[(), String] {
+    let Some(key) = html.meta_key(p) else {
+        return Ok(())
+    }
+    let raw = string.as_bytes(p)
+    let n = list.len(raw)
+    if n == 0 || n > 64 || raw[0] == b':' || raw[n - 1] == b':' {
+        return Error(string.from("meta_key: accepted empty, oversized, or edge-colon key"))
+    }
+    let mut saw_colon = false
+    for k in 0u64 .. n {
+        if raw[k] == b':' {
+            saw_colon = true
+            if k + 1 < n && raw[k + 1] == b':' {
+                return Error(string.from("meta_key: accepted consecutive colons"))
+            }
+        }
+    }
+    if saw_colon && given(html.name(p)) {
+        return Error(string.from("html.name: accepted a colon-delimited metadata key"))
+    }
+    let mut out: Bytes = list.new()
+    let rendered = html.render(mut out, fn(mut h) {
+        html.meta_name(mut h, key, "v")
+        html.meta_property(mut h, key, "w")
+    })
+    let Ok(()) = rendered else {
+        return Error(string.from("meta_key: rendering an accepted key failed"))
+    }
+    let got = tokenize(out)
+    if got.shape != string.as_bytes(
+        "<meta name\u{1} content\u{1}><meta property\u{1} content\u{1}>") || list.len(got.slots) !=
+        4 || got.slots[0] != raw || got.slots[1] != string.as_bytes("v") || got.slots[2] != raw ||
+        got.slots[3] != string.as_bytes("w") {
+        return Error(string.from("meta_key: an accepted key changed the tokens"))
+    }
+    Ok(())
+}
+
 fn token_law(p: String) -> Result[(), String] {
     name_law(p)?
+    meta_key_law(p)?
     // An empty payload leaves no text token to compare.
     if p == "" {
         return Ok(())
@@ -3057,6 +3113,7 @@ fn l5_escaping_table() -> Result[(), ()] {
     // Checked constructors return None; none has a sentinel value.
     if given(html.name("")) || given(html.name("a b")) || given(html.name("x\"y")) || given(
         html.name("9a")) || given(html.name("a=b")) || given(html.name("a>b")) || given(
+        html.name("og:title")) || given(html.name("twitter:card")) || given(
         html.name("a123456789b123456789c123456789d123456789e12345678")) || !given(
         html.name("click__debounce.500ms")) {
         string.push(mut bad, "\nhtml.name admits the wrong set")
@@ -3225,5 +3282,93 @@ fn document_with_attrs_renders_and_protects_root_element() -> Result[(), ()] {
         fail("expected Style refusal from html_attrs")
     }
     assert(guarded == string.as_bytes(SEED))
+    Ok(())
+}
+
+@test
+fn seo_and_social_metadata_tags() -> Result[(), ()] {
+    // 1. `LinkRel.Canonical` and `link_canonical` render `<link rel="canonical" href="...">`
+    // with full attribute escaping, while unsafe URLs are rejected by `html.asset` and `html.url`.
+    let canon_remote = option.unwrap(html.asset(b"https://example.com/posts/1?a=1&b=2"))
+    let canon_local = option.unwrap(html.asset(b"/posts/1"))
+    let canon_dynamic = option.unwrap(
+        html.url(string.from("https://example.com/posts/1?q=a&label=\"x\"")))
+    let canon_http = option.unwrap(html.url(string.from("http://example.com/posts/1")))
+    let mut links: Bytes = list.new()
+    result.unwrap(html.render(mut links, fn(mut h) {
+        html.link(mut h, Canonical, canon_remote)
+        html.link(mut h, Canonical, canon_local)
+        html.link_canonical(mut h, canon_dynamic)
+        html.link_canonical(mut h, canon_http)
+    }))
+    assert(links ==
+        b"<link rel=\"canonical\" href=\"https://example.com/posts/1?a=1&amp;b=2\"><link rel=\"canonical\" href=\"/posts/1\"><link rel=\"canonical\" href=\"https://example.com/posts/1?q=a&amp;label=&quot;x&quot;\"><link rel=\"canonical\" href=\"http://example.com/posts/1\">")
+    assert(!given(html.asset(b"javascript:alert(1)")))
+    assert(!given(html.asset(b"data:text/html,<script>alert(1)</script>")))
+    assert(!given(html.asset(b"http://example.com/canonical")))
+    assert(!given(html.asset(b"//evil.example/canonical")))
+    assert(!given(html.asset(b"https:evil.example/canonical")))
+    assert(!given(html.asset(b"/a b")))
+    assert(!given(html.asset(b"/a\nb")))
+    assert(!given(html.asset(b"/\\evil.example")))
+    for bad_url in ["javascript:alert(1)", "JaVaScRiPt:alert(1)",
+        "data:text/html,<script>alert(1)</script>", "vbscript:msgbox(1)", "file:///etc/passwd",
+        "http:evil.example", "https:///evil.example", " https://example.com/a",
+        "https://example.com/a\n", "https://example.com\\a", "&#106;avascript:alert(1)"] {
+        assert(!given(html.url(string.from(bad_url))))
+    }
+    // 2. `<meta property="og:...">` and `<meta name="twitter:...">` render cleanly with
+    // full HTML attribute escaping of `content`, while existing `html.meta` remains intact.
+    let hostile = "\"/><script>alert(1)</script>&\n\r\0"
+    let mut head_doc: Bytes = list.new()
+    result.unwrap(html.document(mut head_doc, EN, "Page", fn(mut h) {
+        html.link(mut h, Canonical, canon_remote)
+        html.meta(mut h, KEY, "plain")
+        html.meta_property(mut h, OG_SITE_NAME, "Example")
+        html.meta_property(mut h, OG_TITLE, hostile)
+        html.meta_property(mut h, OG_IMAGE_SECURE_URL,
+            "https://cdn.example.com/og.png?w=1200&h=630")
+        html.meta_name(mut h, TWITTER_CARD, "summary_large_image")
+        html.meta_name(mut h, ARTICLE_PUBLISHED_TIME, hostile)
+    }, html.empty))
+    assert(head_doc ==
+        b"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Page</title><link rel=\"canonical\" href=\"https://example.com/posts/1?a=1&amp;b=2\"><meta name=\"ticket\" content=\"plain\"><meta property=\"og:site_name\" content=\"Example\"><meta property=\"og:title\" content=\"&quot;/&gt;&lt;script&gt;alert(1)&lt;/script&gt;&amp;&#10;&#13;\xef\xbf\xbd\"><meta property=\"og:image:secure_url\" content=\"https://cdn.example.com/og.png?w=1200&amp;h=630\"><meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"article:published_time\" content=\"&quot;/&gt;&lt;script&gt;alert(1)&lt;/script&gt;&amp;&#10;&#13;\xef\xbf\xbd\"></head><body></body></html>")
+    // Verify the full document against the WHATWG HTML tokenizer oracle.
+    let tok = tokenize(head_doc)
+    assert(tok.shape == string.as_bytes(
+        "<!doctype><html lang\u{1}><head><meta charset\u{1}><title>T</title><link rel\u{1} href\u{1}><meta name\u{1} content\u{1}><meta property\u{1} content\u{1}><meta property\u{1} content\u{1}><meta property\u{1} content\u{1}><meta name\u{1} content\u{1}><meta name\u{1} content\u{1}></head><body></body></html>"))
+    assert(list.len(tok.slots) == 17)
+    assert(tok.slots[3] == b"canonical")
+    assert(tok.slots[4] == b"https://example.com/posts/1?a=1&b=2")
+    assert(tok.slots[5] == b"ticket")
+    assert(tok.slots[6] == b"plain")
+    assert(tok.slots[7] == b"og:site_name")
+    assert(tok.slots[8] == b"Example")
+    assert(tok.slots[9] == b"og:title")
+    assert(tok.slots[10] == decoded(hostile))
+    assert(tok.slots[11] == b"og:image:secure_url")
+    assert(tok.slots[12] == b"https://cdn.example.com/og.png?w=1200&h=630")
+    assert(tok.slots[13] == b"twitter:card")
+    assert(tok.slots[14] == b"summary_large_image")
+    assert(tok.slots[15] == b"article:published_time")
+    assert(tok.slots[16] == decoded(hostile))
+    // 3. Valid single-segment, multi-segment, and boundary-length metadata keys are accepted;
+    // malformed keys are rejected cleanly; `html.name` still rejects colons everywhere.
+    for good_key in ["a", "description", "theme-color", "DC.date.modified", "og:title",
+        "og:site_name", "og:image:secure_url", "twitter:card", "twitter:app:url:googleplay",
+        "article:published_time",
+        "og:a123456789b123456789c123456789d123456789e123456789f123456789a"] {
+        assert(given(html.meta_key(good_key)))
+    }
+    for bad_key in ["", ":", "::", ":og:title", "og:title:", "og::title", "og:a::b", "og:1card",
+        "og:-card", "og:.card", "1og:title", "-og:title", ".og:title", "og:title<x", "og:title>x",
+        "og:title\"x", "og:title'x", "og:title=x", "og:title&x", "og:title x", " og:title",
+        "og:title ", "og:title\t", "og:title\n", "og:title\r", "og:title\0", "og:title\u{1}",
+        "og:title\u{7f}", "og:a123456789b123456789c123456789d123456789e123456789f123456789ab"] {
+        assert(!given(html.meta_key(bad_key)))
+    }
+    for colon_name in ["og:title", "twitter:card", "article:published_time", "en:US", "a:b", ":"] {
+        assert(!given(html.name(colon_name)))
+    }
     Ok(())
 }

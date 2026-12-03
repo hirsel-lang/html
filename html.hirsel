@@ -36,6 +36,16 @@ pub opaque type Name {
     len: u8,
 }
 
+/// A static metadata name or property: one or more `[A-Za-z_][A-Za-z0-9_.-]*` segments
+/// separated by `:`, at most 64 bytes (for example `og:title`, `twitter:card`,
+/// `article:published_time`, or `description`). It is plain, so
+/// `const OG_TITLE: html.MetaKey = option.unwrap(html.meta_key("og:title"))` checks it
+/// when the package is checked.
+pub opaque type MetaKey {
+    raw: Inline[u8, 64],
+    len: u8,
+}
+
 /// An element id: `[A-Za-z][A-Za-z0-9_.:-]*`.
 pub opaque type Id {
     raw: String
@@ -108,6 +118,12 @@ pkg fn spell(mut out: Bytes, n: Name) {
     let _ = bytebuf.append_inline(mut out, n.raw, 0, size)
 }
 
+pkg fn spell_meta_key(mut out: Bytes, k: MetaKey) {
+    let size: u64 = int.widen(k.len)
+    list.reserve(mut out, size)
+    let _ = bytebuf.append_inline(mut out, k.raw, 0, size)
+}
+
 fn alnum(c: u8) -> bool {
     int.is_ascii_alpha(c) || int.is_ascii_digit(c)
 }
@@ -165,6 +181,35 @@ pub fn name(v: String) -> Option[Name] {
         buf[k] = c
     }
     Some(Name(raw: buf, len: int.narrow(n)))
+}
+
+/// Checks a metadata name or property. None: empty, longer than 64 bytes, leading/trailing
+/// or consecutive `:`, or any segment outside `[A-Za-z_][A-Za-z0-9_.-]*`. Alloc: nothing.
+pub fn meta_key(v: String) -> Option[MetaKey] {
+    let src = string.as_bytes(v)
+    let n = list.len(src)
+    if n == 0 || n > 64 {
+        return None
+    }
+    let mut buf: Inline[u8, 64] = [0; 64]
+    let mut seg_start = true
+    for k in 0u64 .. n {
+        let c = src[k]
+        if c == b':' {
+            if seg_start || k + 1 == n {
+                return None
+            }
+            seg_start = true
+        } else {
+            let letter = int.is_ascii_alpha(c) || c == b'_'
+            if !letter && (seg_start || !(int.is_ascii_digit(c) || c == b'.' || c == b'-')) {
+                return None
+            }
+            seg_start = false
+        }
+        buf[k] = c
+    }
+    Some(MetaKey(raw: buf, len: int.narrow(n)))
 }
 
 fn id_text(raw: Bytes) -> bool {
@@ -362,6 +407,25 @@ pub fn option(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
 pub fn meta(mut h: Writer, n: Name, content: String) {
     list.append(mut h.sink.out, b"<meta name=\"")
     spell(mut h.sink.out, n)
+    list.append(mut h.sink.out, b"\" content=\"")
+    escape(mut h.sink.out, string.as_bytes(content), true)
+    list.append(mut h.sink.out, b"\">")
+}
+
+/// `<meta name content>` with a colon-delimited metadata key such as `twitter:card`.
+/// There is no `http-equiv`.
+pub fn meta_name(mut h: Writer, key: MetaKey, content: String) {
+    list.append(mut h.sink.out, b"<meta name=\"")
+    spell_meta_key(mut h.sink.out, key)
+    list.append(mut h.sink.out, b"\" content=\"")
+    escape(mut h.sink.out, string.as_bytes(content), true)
+    list.append(mut h.sink.out, b"\">")
+}
+
+/// `<meta property content>` for RDFa / OpenGraph metadata such as `og:title`.
+pub fn meta_property(mut h: Writer, key: MetaKey, content: String) {
+    list.append(mut h.sink.out, b"<meta property=\"")
+    spell_meta_key(mut h.sink.out, key)
     list.append(mut h.sink.out, b"\" content=\"")
     escape(mut h.sink.out, string.as_bytes(content), true)
     list.append(mut h.sink.out, b"\">")
