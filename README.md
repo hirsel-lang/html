@@ -76,7 +76,11 @@ const TWITTER_CARD: html.MetaKey = option.unwrap(html.meta_key("twitter:card"))
 Use `html.meta` for `Name`-keyed `<meta name content>`, `html.meta_name` for colon-delimited
 `<meta name content>` (such as `twitter:card`), `html.meta_property` for `<meta property content>`
 (such as `og:title`), `html.link(mut h, Canonical, asset)` for a static `<link rel="canonical">`,
-and `html.link_canonical(mut h, url)` for a dynamic `SafeUrl` canonical link.
+`html.link_canonical(mut h, url)` for a dynamic `SafeUrl` canonical link, `html.attr(mut a, For, v)`
+for `<label for>` with an escaped string value (or `html.idref(mut a, For, id)` for a checked `Id`),
+and `html.script_json_ld(mut h, json)` for `<script type="application/ld+json">` structured data
+(validates JSON with `std.json.size`, escapes `<`, `>`, `&`, U+2028 and U+2029 as `\uXXXX` so values
+cannot break out of `<script>`, and folds whitespace line breaks to spaces).
 
 ### URLs
 
@@ -236,7 +240,7 @@ and numbers, and is refused when it holds `url(`, `@import`, `expression(`, `<` 
 
 ## Laws
 
-`hirsel test .` runs nine laws in `laws.hirsel`. Their oracles are written in the law file
+`hirsel test .` runs ten laws in `laws.hirsel`. Their oracles are written in the law file
 from the specifications, not taken from the library.
 
 1. A payload in any context changes no tag and no attribute name, and decodes to itself.

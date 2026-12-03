@@ -14,6 +14,7 @@ pub type TextAttr =
     | Max
     | Step
     | Autocomplete
+    | For
 
 /// Attributes whose value is a count.
 pub type NumAttr =
@@ -189,6 +190,7 @@ pub fn attr(mut to: Attrs, which: TextAttr, v: String) {
         Max => "max",
         Step => "step",
         Autocomplete => "autocomplete",
+        For => "for",
     }
     escaped_pair(mut to, key, v)
 }

@@ -2,7 +2,8 @@
 /// `Expression`: a JavaScript expression's literal text left a string open, used a backtick
 /// or a `/` outside a string, or put a hole where the string state is unknown.
 /// `Style`: a `style` literal held `<`, `\`, `url(`, `@import` or `expression(`.
-/// `Script`: a script or style body held a line break, its own end tag or `<!--`.
+/// `Script`: a script or style body held a line break, its own end tag or `<!--`, or a JSON-LD
+/// body was not valid JSON.
 /// `UrlPart`: a URL part was `.`, `..` or empty, or followed a query or fragment it cannot follow.
 pub type Error = Expression | Style | Script | UrlPart
 
@@ -446,6 +447,45 @@ pub fn script(mut h: Writer, body: FrozenBytes) {
     }
     list.append(mut h.sink.out, b"<script>")
     list.append(mut h.sink.out, raw)
+    list.append(mut h.sink.out, b"</script>")
+}
+
+/// `<script type="application/ld+json">` with a validated JSON body. Refused as `Script` when
+/// `body` is not one valid JSON value. Escapes `<`, `>`, `&`, U+2028 and U+2029 as `\uXXXX` so
+/// string values cannot break out of `<script>`, and folds JSON whitespace line breaks to spaces
+/// so the rendered HTML holds no CR or LF.
+pub fn script_json_ld(mut h: Writer, body: String) {
+    let Ok(_) = std.json.size(body) else {
+        refuse(mut h.sink, Script)
+        return
+    }
+    list.append(mut h.sink.out, b"<script type=\"application/ld+json\">")
+    let raw = string.as_bytes(body)
+    let n = list.len(raw)
+    let mut k: u64 = 0
+    while k < n {
+        let c = raw[k]
+        if c == b'<' {
+            list.append(mut h.sink.out, b"\\u003c")
+        } else if c == b'>' {
+            list.append(mut h.sink.out, b"\\u003e")
+        } else if c == b'&' {
+            list.append(mut h.sink.out, b"\\u0026")
+        } else if c == b'\n' || c == b'\r' {
+            list.push(mut h.sink.out, b' ')
+        } else if c == 0xe2u8 && k + 2 < n && raw[k + 1] == 0x80u8 && (raw[k + 2] == 0xa8u8 ||
+            raw[k + 2] == 0xa9u8) {
+            if raw[k + 2] == 0xa8u8 {
+                list.append(mut h.sink.out, b"\\u2028")
+            } else {
+                list.append(mut h.sink.out, b"\\u2029")
+            }
+            k += 2
+        } else {
+            list.push(mut h.sink.out, c)
+        }
+        k += 1
+    }
     list.append(mut h.sink.out, b"</script>")
 }
 

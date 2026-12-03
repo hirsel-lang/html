@@ -1315,6 +1315,9 @@ fn emit(ctx: u64, mut out: Bytes, p: String) -> Result[bool, html.Error] {
                 html.img(mut h, fn(mut a) {
                     html.attr(mut a, Alt, p)
                 })
+                html.label_text(mut h, fn(mut a) {
+                    html.attr(mut a, For, p)
+                }, p)
             })?
         },
         6 => {
@@ -1654,9 +1657,105 @@ fn meta_key_law(p: String) -> Result[(), String] {
     Ok(())
 }
 
+fn encode_json_ld_payload(p: String, pretty: bool) -> String {
+    let mut ld = string.new()
+    std.json.write(mut ld, pretty, fn(w, mut out) {
+        std.json.object(w, mut out, 0, fn(w2, mut out2, mut items) {
+            std.json.write_member(w2, mut out2, mut items, "@context")
+            std.json.write_string_value(w2, mut out2, "https://schema.org")
+            std.json.write_member(w2, mut out2, mut items, "name")
+            std.json.write_string_value(w2, mut out2, p)
+        })
+    })
+    ld
+}
+
+fn decode_json_ld_name(raw: Bytes) -> Result[String, String] {
+    let Some(text) = string.view_utf8(raw) else {
+        return Error(string.from("json_ld: script body is not valid UTF-8"))
+    }
+    let parsed = std.json.decode(text, fn(s, mut c) -> Result[String, std.json.Error] {
+        std.json.record_of(s, mut c, string.new(), fn(key, s2, mut c2, mut out) -> Result[(),
+            std.json.Error] {
+            if key == "name" {
+                std.json.read_string(mut out, s2, mut c2)
+            } else {
+                std.json.skip_value(s2, mut c2)
+            }
+        })
+    })
+    match parsed {
+        Ok(take name) => Ok(take name),
+        Error(_) => Error(string.from("json_ld: script body is not valid JSON")),
+    }
+}
+
+fn has_line_separator(raw: Bytes) -> bool {
+    let n = list.len(raw)
+    let mut k: u64 = 0
+    while k + 2 < n {
+        if raw[k] == 0xe2u8 && raw[k + 1] == 0x80u8 && (raw[k + 2] == 0xa8u8 || raw[k + 2] ==
+            0xa9u8) {
+            return true
+        }
+        k += 1
+    }
+    false
+}
+
+fn check_json_ld_variant(p: String, pretty: bool) -> Result[(), String] {
+    let ld = encode_json_ld_payload(p, pretty)
+    let mut out: Bytes = list.new()
+    let rendered = html.render(mut out, fn(mut h) {
+        html.script_json_ld(mut h, ld)
+    })
+    let Ok(()) = rendered else {
+        return Error(string.from("json_ld: valid JSON was refused"))
+    }
+    if has(out, b'\n') || has(out, b'\r') {
+        return Error(string.from("json_ld: output holds a line break"))
+    }
+    let got = tokenize(out)
+    if got.shape != string.as_bytes("<script type\u{1}>T</script>") || list.len(got.slots) != 2 ||
+        got.slots[0] != b"application/ld+json" {
+        return Error(string.from("json_ld: payload changed the script token"))
+    }
+    let body = got.slots[1]
+    if has(body, b'<') || has(body, b'>') || has(body, b'&') || has_line_separator(body) {
+        return Error(string.from("json_ld: unescaped HTML or line separator byte in script body"))
+    }
+    let roundtrip = decode_json_ld_name(body)?
+    if roundtrip != p {
+        return Error(string.from("json_ld: decoded JSON string differs from input"))
+    }
+    Ok(())
+}
+
+// A run-time JSON-LD payload: valid JSON (compact or pretty) stays one `<script
+// type="application/ld+json">` token with no line breaks or `<`/`>`/`&`/U+2028/U+2029 and
+// decodes back to the exact payload; invalid JSON is refused as `Script` without changing `out`.
+fn json_ld_law(p: String) -> Result[(), String] {
+    check_json_ld_variant(p, false)?
+    check_json_ld_variant(p, true)?
+    if let Error(_) = std.json.size(p) {
+        let mut out = dup(string.as_bytes(SEED))
+        let rendered = html.render(mut out, fn(mut h) {
+            html.script_json_ld(mut h, p)
+        })
+        let Error(Script) = rendered else {
+            return Error(string.from("json_ld: invalid JSON was not refused as Script"))
+        }
+        if out != string.as_bytes(SEED) {
+            return Error(string.from("json_ld: refused invalid JSON left bytes in out"))
+        }
+    }
+    Ok(())
+}
+
 fn token_law(p: String) -> Result[(), String] {
     name_law(p)?
     meta_key_law(p)?
+    json_ld_law(p)?
     // An empty payload leaves no text token to compare.
     if p == "" {
         return Ok(())
@@ -3369,6 +3468,82 @@ fn seo_and_social_metadata_tags() -> Result[(), ()] {
     }
     for colon_name in ["og:title", "twitter:card", "article:published_time", "en:US", "a:b", ":"] {
         assert(!given(html.name(colon_name)))
+    }
+    Ok(())
+}
+
+@test
+fn label_for_and_json_ld_script() -> Result[(), ()] {
+    // 1. `TextAttr.For` renders `<label for="...">` with full attribute escaping, and coexists
+    // cleanly with `IdRef.For` (`html.idref`).
+    let anchor = option.unwrap(html.id(string.from("email-field")))
+    let hostile_for = "email\" onclick=\"alert(1)\"><&'\n\r\0"
+    let mut labels: Bytes = list.new()
+    result.unwrap(html.render(mut labels, fn(mut h) {
+        html.label_text(mut h, fn(mut a) {
+            html.attr(mut a, For, "email-input")
+        }, "Email")
+        html.label_text(mut h, fn(mut a) {
+            html.attr(mut a, For, hostile_for)
+        }, "Hostile")
+        html.label_text(mut h, fn(mut a) {
+            html.idref(mut a, For, anchor)
+        }, "Typed")
+    }))
+    assert(labels ==
+        b"<label for=\"email-input\">Email</label><label for=\"email&quot; onclick=&quot;alert(1)&quot;&gt;&lt;&amp;'&#10;&#13;\xef\xbf\xbd\">Hostile</label><label for=\"email-field\">Typed</label>")
+    let label_tok = tokenize(labels)
+    assert(label_tok.shape == string.as_bytes(
+        "<label for\u{1}>T</label><label for\u{1}>T</label><label for\u{1}>T</label>"))
+    assert(list.len(label_tok.slots) == 6)
+    assert(label_tok.slots[0] == b"email-input")
+    assert(label_tok.slots[2] == decoded(hostile_for))
+    assert(label_tok.slots[4] == b"email-field")
+    // 2. `script_json_ld` renders `<script type="application/ld+json">...</script>` and
+    // neutralizes `</script><img src=x onerror=1>`, `<!--`, `-->`, `&`, U+2028, and U+2029
+    // without corrupting valid JSON or non-ASCII UTF-8 characters.
+    let breakout =
+        "</script><img src=x onerror=1> </ScRiPt > <!-- --> & \u{2028}\u{2029} em—dash € é"
+    let ld = encode_json_ld_payload(breakout, false)
+    let mut script_out: Bytes = list.new()
+    result.unwrap(html.document(mut script_out, EN, "Article", fn(mut h) {
+        html.script_json_ld(mut h, ld)
+    }, html.empty))
+    assert(script_out ==
+        b"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Article</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"name\":\"\\u003c/script\\u003e\\u003cimg src=x onerror=1\\u003e \\u003c/ScRiPt \\u003e \\u003c!-- --\\u003e \\u0026 \\u2028\\u2029 em\xe2\x80\x94dash \xe2\x82\xac \xc3\xa9\"}</script></head><body></body></html>")
+    let script_tok = tokenize(script_out)
+    assert(script_tok.shape == string.as_bytes(
+        "<!doctype><html lang\u{1}><head><meta charset\u{1}><title>T</title><script type\u{1}>T</script></head><body></body></html>"))
+    assert(list.len(script_tok.slots) == 5)
+    assert(script_tok.slots[3] == b"application/ld+json")
+    assert(result.unwrap(decode_json_ld_name(script_tok.slots[4])) == breakout)
+    // 3. Pretty-printed JSON-LD with LF/CRLF and JSON arrays render on one line with zero CR/LF
+    // and remain valid JSON decoding back to the same value.
+    let pretty_ld = "{\r\n  \"@context\": \"https://schema.org\",\n  \"name\": \"A </script> B\"\n}"
+    let mut pretty_out: Bytes = list.new()
+    result.unwrap(html.render(mut pretty_out, fn(mut h) {
+        html.script_json_ld(mut h, pretty_ld)
+    }))
+    assert(!has(pretty_out, b'\n') && !has(pretty_out, b'\r'))
+    let pretty_tok = tokenize(pretty_out)
+    assert(pretty_tok.shape == string.as_bytes("<script type\u{1}>T</script>"))
+    assert(result.unwrap(decode_json_ld_name(pretty_tok.slots[1])) == "A </script> B")
+    let mut array_out: Bytes = list.new()
+    result.unwrap(html.render(mut array_out, fn(mut h) {
+        html.script_json_ld(mut h, "[{\"@type\":\"Thing\",\"name\":\"<x>\"}]")
+    }))
+    assert(array_out ==
+        b"<script type=\"application/ld+json\">[{\"@type\":\"Thing\",\"name\":\"\\u003cx\\u003e\"}]</script>")
+    // 4. Invalid JSON is refused with `Error(Script)` and restores `out` to its entry bytes.
+    let mut bad = string.new()
+    for bad_json in ["", "   ", "{broken", "</script><img src=x onerror=1>",
+        "{\"a\":\"raw\nnewline\"}", "{\"a\":\"raw\0nul\"}", "{} trailing", "1e999"] {
+        refused(mut bad, bad_json, Script, fn(mut h) {
+            html.script_json_ld(mut h, bad_json)
+        })
+    }
+    if bad != "" {
+        fail(take bad)
     }
     Ok(())
 }
