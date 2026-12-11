@@ -183,8 +183,12 @@ pub fn url_attr_with(mut to: Attrs, which: UrlAttr, base: SafeUrl, tail: scoped 
     list.append(mut to.sink.out, string.as_bytes(url_attr_name(which)))
     list.append(mut to.sink.out, b"=\"")
     escape(mut to.sink.out, raw, true)
-    let mut parts = UrlTail(sink: replace(mut to.sink, hollow()), queried: queried, slashed: n >
-        0 && raw[n - 1] == b'/', closed: closed)
+    let mut parts = UrlTail(
+        sink: replace(mut to.sink, hollow()),
+        queried: queried,
+        slashed: n > 0 && raw[n - 1] == b'/',
+        closed: closed,
+    )
     tail(mut parts)
     to.sink = replace(mut parts.sink, hollow())
     list.push(mut to.sink.out, b'"')

@@ -17,9 +17,15 @@ pub fn custom_tag(take spelling: String) -> Option[CustomTag] {
                 return None
             }
         }
-        if !dash || spelling == "annotation-xml" || spelling == "color-profile" || spelling ==
-            "font-face" || spelling == "font-face-src" || spelling == "font-face-uri" || spelling ==
-            "font-face-format" || spelling == "font-face-name" || spelling == "missing-glyph" {
+        if !dash
+            || spelling == "annotation-xml"
+            || spelling == "color-profile"
+            || spelling == "font-face"
+            || spelling == "font-face-src"
+            || spelling == "font-face-uri"
+            || spelling == "font-face-format"
+            || spelling == "font-face-name"
+            || spelling == "missing-glyph" {
             return None
         }
     }
@@ -48,8 +54,14 @@ pub fn data_key(take spelling: String) -> Option[DataKey] {
             return None
         }
         for c in raw {
-            if !(c >= b'a' && c <= b'z' || int.is_ascii_digit(c) || c == b'-' || c == b'_' || c ==
-                b':' || c == b'.') {
+            if !(
+                c >= b'a' && c <= b'z'
+                    || int.is_ascii_digit(c)
+                    || c == b'-'
+                    || c == b'_'
+                    || c == b':'
+                    || c == b'.'
+            ) {
                 return None
             }
         }
@@ -82,8 +94,14 @@ pub opaque type CustomProperty {
 pub fn custom_property(take spelling: String) -> Option[CustomProperty] {
     {
         let raw = string.as_bytes(spelling)
-        if list.len(raw) == 0 || raw[0] < b'a' || raw[0] > b'z' || spells(raw, 0, b"on") || spells(
-            raw, 0, b"data-") || spelling == "style" || spelling == "is" || spelling == "xmlns" {
+        if list.len(raw) == 0
+            || raw[0] < b'a'
+            || raw[0] > b'z'
+            || spells(raw, 0, b"on")
+            || spells(raw, 0, b"data-")
+            || spelling == "style"
+            || spelling == "is"
+            || spelling == "xmlns" {
             return None
         }
         for c in raw {
@@ -99,15 +117,26 @@ pub fn property(mut to: CustomAttrs, key: CustomProperty, value: String) {
     escaped_pair(mut to.attrs, key.spelling, value)
 }
 
-pub fn custom_element(mut h: Writer, tag: CustomTag, props: scoped fn(mut CustomAttrs),
-    attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
-    element(mut h, tag.spelling, scoped fn(mut to: Attrs) {
-        let mut properties = CustomAttrs(
-            attrs: Attrs(sink: replace(mut to.sink, hollow()), skip_lang: false))
-        props(mut properties)
-        to.sink = replace(mut properties.attrs.sink, hollow())
-        attrs(mut to)
-    }, children)
+pub fn custom_element(
+    mut h: Writer,
+    tag: CustomTag,
+    props: scoped fn(mut CustomAttrs),
+    attrs: scoped fn(mut Attrs),
+    children: scoped fn(mut Writer),
+) {
+    element(
+        mut h,
+        tag.spelling,
+        scoped fn(mut to: Attrs) {
+            let mut properties = CustomAttrs(
+                attrs: Attrs(sink: replace(mut to.sink, hollow()), skip_lang: false),
+            )
+            props(mut properties)
+            to.sink = replace(mut properties.attrs.sink, hollow())
+            attrs(mut to)
+        },
+        children,
+    )
 }
 
 pub fn template(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {

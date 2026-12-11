@@ -346,8 +346,10 @@ fn reference(src: Bytes, amp: u64, mut into: Bytes, in_value: bool) -> u64 {
             // A legacy name without `;` inside an attribute value is text when `=` or an
             // alphanumeric follows.
             let legacy = k >= 13
-            if legacy && in_value && after < n && (src[after] == b'=' || alpha(src[after]) || digit(
-                src[after])) {
+            if legacy
+                && in_value
+                && after < n
+                && (src[after] == b'=' || alpha(src[after]) || digit(src[after])) {
                 break
             }
             utf8(mut into, ref_code(k))
@@ -361,15 +363,19 @@ fn reference(src: Bytes, amp: u64, mut into: Bytes, in_value: bool) -> u64 {
 // 0 for an ordinary element, 1 for RCDATA, 2 for RAWTEXT. Script data is read as RAWTEXT:
 // both end at `</script`.
 fn raw_kind(tag: Bytes) -> u64 {
-    if starts(tag, 0, "title") && list.len(tag) == 5 || starts(tag, 0, "textarea") && list.len(
-        tag) == 8 {
+    if starts(tag, 0, "title") && list.len(tag) == 5
+        || starts(tag, 0, "textarea") && list.len(tag) == 8 {
         return 1
     }
     let n = list.len(tag)
-    if starts(tag, 0, "script") && n == 6 || starts(tag, 0, "style") && n == 5 || starts(tag, 0,
-        "xmp") && n == 3 || starts(tag, 0, "iframe") && n == 6 || starts(tag, 0, "noembed") && n ==
-        7 || starts(tag, 0, "noframes") && n == 8 || starts(tag, 0, "noscript") && n == 8 || starts(
-        tag, 0, "plaintext") && n == 9 {
+    if starts(tag, 0, "script") && n == 6
+        || starts(tag, 0, "style") && n == 5
+        || starts(tag, 0, "xmp") && n == 3
+        || starts(tag, 0, "iframe") && n == 6
+        || starts(tag, 0, "noembed") && n == 7
+        || starts(tag, 0, "noframes") && n == 8
+        || starts(tag, 0, "noscript") && n == 8
+        || starts(tag, 0, "plaintext") && n == 9 {
         return 2
     }
     0
@@ -383,8 +389,8 @@ fn closes(src: Bytes, at: u64, tag: Bytes) -> bool {
     if n == 9 || after >= list.len(src) || src[at + 1] != b'/' {
         return false
     }
-    starts_folded(src, at + 2, tag) && (space(src[after]) || src[after] == b'/' || src[after] ==
-        b'>')
+    starts_folded(src, at + 2, tag)
+        && (space(src[after]) || src[after] == b'/' || src[after] == b'>')
 }
 
 fn past_gt(src: Bytes, from: u64) -> u64 {
@@ -529,8 +535,9 @@ fn has_attr(seg: Bytes, word: String) -> bool {
     let w = string.byte_len(word)
     let n = list.len(seg)
     for at in 0u64 .. n {
-        if seg[at] == b' ' && starts(seg, at + 1, word) && (at + 1 + w == n || seg[at + 1 + w] ==
-            b' ' || seg[at + 1 + w] == 1u8) {
+        if seg[at] == b' '
+            && starts(seg, at + 1, word)
+            && (at + 1 + w == n || seg[at + 1 + w] == b' ' || seg[at + 1 + w] == 1u8) {
             return true
         }
     }
@@ -545,8 +552,8 @@ fn end_tag(mut lx: Lexer) {
     if n > 0 && lx.open[n - 1].svg {
         let mut k = n
         while k > 0 && lx.open[k - 1].svg {
-            if starts_folded(lx.open[k - 1].name, 0, lx.tag) && list.len(lx.open[k - 1].name) ==
-                list.len(lx.tag) {
+            if starts_folded(lx.open[k - 1].name, 0, lx.tag)
+                && list.len(lx.open[k - 1].name) == list.len(lx.tag) {
                 pop_to(mut lx, k, n)
                 list.append(mut lx.doc.shape, b"</\x02")
                 if let Some(gone) = list.pop(mut lx.open) {
@@ -578,8 +585,8 @@ fn end_tag(mut lx: Lexer) {
 fn start_tag(mut lx: Lexer, slash: bool) {
     let mut svg = false
     if foreign(lx) {
-        let font = is_word(lx.tag, "font") && (has_attr(lx.seg, "color") || has_attr(lx.seg,
-            "face") || has_attr(lx.seg, "size"))
+        let font = is_word(lx.tag, "font")
+            && (has_attr(lx.seg, "color") || has_attr(lx.seg, "face") || has_attr(lx.seg, "size"))
         if font || given(word_of(lx.tag, BREAKOUT)) {
             while foreign(lx) {
                 let n = list.len(lx.open)
@@ -662,10 +669,20 @@ fn value_done(mut lx: Lexer) {
 fn tokenize(input: Bytes) -> Doc {
     let src = newlines(input)
     let n = list.len(src)
-    let mut lx = Lexer(doc: Doc(shape: list.new(), slots: list.new(), respelled: false),
-        run: list.new(), tag: list.new(), cased: list.new(), seg: list.new(), exact: list.new(),
-        open: list.new(), value: list.new(), closing: false, raw: list.new(), refs: false,
-        state: Data)
+    let mut lx = Lexer(
+        doc: Doc(shape: list.new(), slots: list.new(), respelled: false),
+        run: list.new(),
+        tag: list.new(),
+        cased: list.new(),
+        seg: list.new(),
+        exact: list.new(),
+        open: list.new(),
+        value: list.new(),
+        closing: false,
+        raw: list.new(),
+        refs: false,
+        state: Data,
+    )
     let mut i: u64 = 0
     while i < n {
         let c = src[i]
@@ -901,8 +918,20 @@ fn tokenize(input: Bytes) -> Doc {
             list.append(mut lx.doc.shape, b"!eof")
         },
     }
-    let Lexer(doc: take doc, run: _, tag: _, cased: _, seg: _, exact: _, open: _, value: _,
-        closing: _, raw: _, refs: _, state: _) = take lx
+    let Lexer(
+        doc: take doc,
+        run: _,
+        tag: _,
+        cased: _,
+        seg: _,
+        exact: _,
+        open: _,
+        value: _,
+        closing: _,
+        raw: _,
+        refs: _,
+        state: _,
+    ) = take lx
     doc
 }
 
@@ -1008,8 +1037,10 @@ fn scan_js(src: Bytes) -> Option[Js] {
                     closed = true
                     break
                 }
-                if d == b'\n' || d == b'\r' || starts(src, j, "\u{2028}") || starts(src, j,
-                    "\u{2029}") {
+                if d == b'\n'
+                    || d == b'\r'
+                    || starts(src, j, "\u{2028}")
+                    || starts(src, j, "\u{2029}") {
                     return None
                 }
                 if d != b'\\' {
@@ -1249,8 +1280,11 @@ fn drive(law: fn(String) -> Result[(), String]) -> Result[(), ()] {
     }
     let mut config = std.prop.config()
     config.cases = 400
-    std.prop.check(config,
-        std.prop.map(std.prop.list_of(std.prop.u64_in(0, PIECES - 1), 0, 10), assemble), law)?
+    std.prop.check(
+        config,
+        std.prop.map(std.prop.list_of(std.prop.u64_in(0, PIECES - 1), 0, 10), assemble),
+        law,
+    )?
     std.prop.check(config, std.prop.string_of(std.prop.char_in('\0', '\u{2100}'), 0, 16), law)
 }
 
@@ -1261,233 +1295,433 @@ fn drive(law: fn(String) -> Result[(), String]) -> Result[(), ()] {
 fn emit(ctx: u64, mut out: Bytes, p: String) -> Result[bool, html.Error] {
     match ctx {
         0 => {
-            html.render(mut out, fn(mut h) {
-                html.div(mut h, html.plain, fn(mut c) {
-                    html.text(mut c, "#")
-                    html.text(mut c, p)
-                    html.b_text(mut c, html.plain, p)
-                    html.text(mut c, p)
-                })
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.div(
+                        mut h,
+                        html.plain,
+                        fn(mut c) {
+                            html.text(mut c, "#")
+                            html.text(mut c, p)
+                            html.b_text(mut c, html.plain, p)
+                            html.text(mut c, p)
+                        },
+                    )
+                },
+            )?
         },
         1 => {
-            html.render(mut out, fn(mut h) {
-                html.p_text(mut h, fn(mut a) {
-                    html.attr(mut a, Title, p)
-                    html.class(mut a, p)
-                    html.data(mut a, KEY, p)
-                    html.aria(mut a, KEY, p)
-                }, p)
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.p_text(
+                        mut h,
+                        fn(mut a) {
+                            html.attr(mut a, Title, p)
+                            html.class(mut a, p)
+                            html.data(mut a, KEY, p)
+                            html.aria(mut a, KEY, p)
+                        },
+                        p,
+                    )
+                },
+            )?
         },
         2 => {
-            html.render(mut out, fn(mut h) {
-                html.pre(mut h, html.plain, fn(mut c) {
-                    html.text(mut c, p)
-                })
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.pre(
+                        mut h,
+                        html.plain,
+                        fn(mut c) {
+                            html.text(mut c, p)
+                        },
+                    )
+                },
+            )?
         },
         3 => {
-            html.render(mut out, fn(mut h) {
-                html.textarea(mut h, fn(mut a) {
-                    html.attr(mut a, Placeholder, p)
-                }, p)
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.textarea(
+                        mut h,
+                        fn(mut a) {
+                            html.attr(mut a, Placeholder, p)
+                        },
+                        p,
+                    )
+                },
+            )?
         },
         4 => {
-            html.document(mut out, EN, p, fn(mut h) {
-                html.meta(mut h, KEY, p)
-                html.meta_name(mut h, TWITTER_CARD, p)
-                html.meta_property(mut h, OG_TITLE, p)
-            }, fn(mut b) {
-                html.select(mut b, html.plain, fn(mut c) {
-                    html.option(mut c, fn(mut a) {
-                        html.attr(mut a, Value, p)
-                    }, p)
-                })
-            })?
+            html.document(
+                mut out,
+                EN,
+                p,
+                fn(mut h) {
+                    html.meta(mut h, KEY, p)
+                    html.meta_name(mut h, TWITTER_CARD, p)
+                    html.meta_property(mut h, OG_TITLE, p)
+                },
+                fn(mut b) {
+                    html.select(
+                        mut b,
+                        html.plain,
+                        fn(mut c) {
+                            html.option(
+                                mut c,
+                                fn(mut a) {
+                                    html.attr(mut a, Value, p)
+                                },
+                                p,
+                            )
+                        },
+                    )
+                },
+            )?
         },
         5 => {
-            html.render(mut out, fn(mut h) {
-                html.input(mut h, fn(mut a) {
-                    html.attr(mut a, Value, p)
-                })
-                html.img(mut h, fn(mut a) {
-                    html.attr(mut a, Alt, p)
-                })
-                html.label_text(mut h, fn(mut a) {
-                    html.attr(mut a, For, p)
-                }, p)
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.input(
+                        mut h,
+                        fn(mut a) {
+                            html.attr(mut a, Value, p)
+                        },
+                    )
+                    html.img(
+                        mut h,
+                        fn(mut a) {
+                            html.attr(mut a, Alt, p)
+                        },
+                    )
+                    html.label_text(
+                        mut h,
+                        fn(mut a) {
+                            html.attr(mut a, For, p)
+                        },
+                        p,
+                    )
+                },
+            )?
         },
         6 => {
-            html.render(mut out, fn(mut h) {
-                html.script(mut h, b"if (a < b) { c() }")
-                html.style_block(mut h, b"p > a { color: red }")
-                html.span_text(mut h, html.plain, p)
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.script(mut h, b"if (a < b) { c() }")
+                    html.style_block(mut h, b"p > a { color: red }")
+                    html.span_text(mut h, html.plain, p)
+                },
+            )?
         },
         7 => {
             let base = option.unwrap(html.url(string.from("/t")))
-            html.render(mut out, fn(mut h) {
-                html.a(mut h, fn(mut a) {
-                    html.href_with(mut a, base, fn(mut t) {
-                        html.segment(mut t, p)
-                        html.query(mut t, Q, p)
-                    })
-                }, html.empty)
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.a(
+                        mut h,
+                        fn(mut a) {
+                            html.href_with(
+                                mut a,
+                                base,
+                                fn(mut t) {
+                                    html.segment(mut t, p)
+                                    html.query(mut t, Q, p)
+                                },
+                            )
+                        },
+                        html.empty,
+                    )
+                },
+            )?
         },
         8 => {
-            html.render(mut out, fn(mut h) {
-                html.button(mut h, fn(mut a) {
-                    html.data_expression(mut a, option.unwrap(html.data_key("action")), fn(mut e) {
-                        html.js(mut e, b"$x = ")
-                        html.js_str(mut e, p)
-                        html.js(mut e, b" + 1")
-                    })
-                }, html.empty)
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.button(
+                        mut h,
+                        fn(mut a) {
+                            html.data_expression(
+                                mut a,
+                                option.unwrap(html.data_key("action")),
+                                fn(mut e) {
+                                    html.js(mut e, b"$x = ")
+                                    html.js_str(mut e, p)
+                                    html.js(mut e, b" + 1")
+                                },
+                            )
+                        },
+                        html.empty,
+                    )
+                },
+            )?
         },
         9 => {
-            html.render(mut out, fn(mut h) {
-                html.button(mut h, fn(mut a) {
-                    html.data_expression(mut a, option.unwrap(html.data_key("action")), fn(mut e) {
-                        html.js(mut e, b"@post('/a?q=")
-                        html.js_uri(mut e, p)
-                        html.js(mut e, b"&n=")
-                        html.js_str(mut e, p)
-                        html.js(mut e, b"', {k: \"")
-                        html.js_str(mut e, p)
-                        html.js(mut e, b"\"})")
-                    })
-                }, html.empty)
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.button(
+                        mut h,
+                        fn(mut a) {
+                            html.data_expression(
+                                mut a,
+                                option.unwrap(html.data_key("action")),
+                                fn(mut e) {
+                                    html.js(mut e, b"@post('/a?q=")
+                                    html.js_uri(mut e, p)
+                                    html.js(mut e, b"&n=")
+                                    html.js_str(mut e, p)
+                                    html.js(mut e, b"', {k: \"")
+                                    html.js_str(mut e, p)
+                                    html.js(mut e, b"\"})")
+                                },
+                            )
+                        },
+                        html.empty,
+                    )
+                },
+            )?
         },
         10 => {
-            html.render(mut out, fn(mut h) {
-                html.div(mut h, fn(mut a) {
-                    html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
-                        html.js_str(mut e, p)
-                    })
-                    html.data_expression(mut a, option.unwrap(html.data_key("state:active")), fn(
-                        mut e) {
-                        html.js(mut e, b"$a == ")
-                        html.js_str(mut e, p)
-                    })
-                    html.style(mut a, fn(mut s) {
-                        html.css(mut s, b"width:")
-                        html.css_u64(mut s, 40)
-                        html.css(mut s, b"px")
-                    })
-                }, html.empty)
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.div(
+                        mut h,
+                        fn(mut a) {
+                            html.data_expression(
+                                mut a,
+                                option.unwrap(html.data_key("content")),
+                                fn(mut e) {
+                                    html.js_str(mut e, p)
+                                },
+                            )
+                            html.data_expression(
+                                mut a,
+                                option.unwrap(html.data_key("state:active")),
+                                fn(mut e) {
+                                    html.js(mut e, b"$a == ")
+                                    html.js_str(mut e, p)
+                                },
+                            )
+                            html.style(
+                                mut a,
+                                fn(mut s) {
+                                    html.css(mut s, b"width:")
+                                    html.css_u64(mut s, 40)
+                                    html.css(mut s, b"px")
+                                },
+                            )
+                        },
+                        html.empty,
+                    )
+                },
+            )?
         },
         11 => {
             let Some(target) = html.url(owned(p)) else {
                 return Ok(false)
             }
-            html.render(mut out, fn(mut h) {
-                html.a(mut h, fn(mut a) {
-                    html.href(mut a, target)
-                }, html.empty)
-                html.img(mut h, fn(mut a) {
-                    html.url_attr(mut a, Src, target)
-                })
-                html.link_canonical(mut h, target)
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.a(
+                        mut h,
+                        fn(mut a) {
+                            html.href(mut a, target)
+                        },
+                        html.empty,
+                    )
+                    html.img(
+                        mut h,
+                        fn(mut a) {
+                            html.url_attr(mut a, Src, target)
+                        },
+                    )
+                    html.link_canonical(mut h, target)
+                },
+            )?
         },
         12 => {
             let Some(anchor) = html.id(owned(p)) else {
                 return Ok(false)
             }
-            html.render(mut out, fn(mut h) {
-                html.label(mut h, fn(mut a) {
-                    html.idref(mut a, For, anchor)
-                }, html.empty)
-                html.input(mut h, fn(mut a) {
-                    html.set_id(mut a, anchor)
-                })
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.label(
+                        mut h,
+                        fn(mut a) {
+                            html.idref(mut a, For, anchor)
+                        },
+                        html.empty,
+                    )
+                    html.input(
+                        mut h,
+                        fn(mut a) {
+                            html.set_id(mut a, anchor)
+                        },
+                    )
+                },
+            )?
         },
         13 => {
-            html.render(mut out, fn(mut h) {
-                html.svg.svg(mut h, fn(mut a) {
-                    html.class(mut a, p)
-                    html.aria(mut a, KEY, p)
-                }, fn(mut c) {
-                    html.svg.title_text(mut c, html.plain, p)
-                    html.svg.desc(mut c, html.plain, fn(mut d) {
-                        html.text(mut d, p)
-                    })
-                    html.text(mut c, p)
-                    html.svg.text(mut c, fn(mut a) {
-                        html.data(mut a, KEY, p)
-                    }, fn(mut t) {
-                        html.text(mut t, p)
-                        html.svg.tspan_text(mut t, html.plain, p)
-                    })
-                    html.svg.foreign_object(mut c, html.plain, fn(mut f) {
-                        html.div_text(mut f, fn(mut a) {
-                            html.attr(mut a, Title, p)
-                        }, p)
-                    })
-                    html.a(mut c, html.plain, fn(mut l) {
-                        html.svg.text_text(mut l, html.plain, p)
-                    })
-                })
-                html.span_text(mut h, html.plain, p)
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.svg.svg(
+                        mut h,
+                        fn(mut a) {
+                            html.class(mut a, p)
+                            html.aria(mut a, KEY, p)
+                        },
+                        fn(mut c) {
+                            html.svg.title_text(mut c, html.plain, p)
+                            html.svg.desc(
+                                mut c,
+                                html.plain,
+                                fn(mut d) {
+                                    html.text(mut d, p)
+                                },
+                            )
+                            html.text(mut c, p)
+                            html.svg.text(
+                                mut c,
+                                fn(mut a) {
+                                    html.data(mut a, KEY, p)
+                                },
+                                fn(mut t) {
+                                    html.text(mut t, p)
+                                    html.svg.tspan_text(mut t, html.plain, p)
+                                },
+                            )
+                            html.svg.foreign_object(
+                                mut c,
+                                html.plain,
+                                fn(mut f) {
+                                    html.div_text(
+                                        mut f,
+                                        fn(mut a) {
+                                            html.attr(mut a, Title, p)
+                                        },
+                                        p,
+                                    )
+                                },
+                            )
+                            html.a(
+                                mut c,
+                                html.plain,
+                                fn(mut l) {
+                                    html.svg.text_text(mut l, html.plain, p)
+                                },
+                            )
+                        },
+                    )
+                    html.span_text(mut h, html.plain, p)
+                },
+            )?
         },
         14 => {
             let Some(target) = html.url(owned(p)) else {
                 return Ok(false)
             }
-            html.render(mut out, fn(mut h) {
-                html.svg.svg(mut h, html.plain, fn(mut c) {
-                    html.a(mut c, fn(mut a) {
-                        html.href(mut a, target)
-                    }, html.empty)
-                    html.svg.use(mut c, fn(mut a) {
-                        html.href(mut a, target)
-                    }, html.empty)
-                })
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.svg.svg(
+                        mut h,
+                        html.plain,
+                        fn(mut c) {
+                            html.a(
+                                mut c,
+                                fn(mut a) {
+                                    html.href(mut a, target)
+                                },
+                                html.empty,
+                            )
+                            html.svg.use(
+                                mut c,
+                                fn(mut a) {
+                                    html.href(mut a, target)
+                                },
+                                html.empty,
+                            )
+                        },
+                    )
+                },
+            )?
         },
         15 => {
             let Some(anchor) = html.id(owned(p)) else {
                 return Ok(false)
             }
-            html.render(mut out, fn(mut h) {
-                html.svg.svg(mut h, html.plain, fn(mut c) {
-                    html.svg.marker(mut c, fn(mut a) {
-                        html.set_id(mut a, anchor)
-                    }, html.empty)
-                    html.svg.use(mut c, fn(mut a) {
-                        html.svg.href_id(mut a, anchor)
-                    }, html.empty)
-                    html.svg.path(mut c, fn(mut a) {
-                        html.svg.reference(mut a, MarkerEnd, anchor)
-                        html.svg.paint_server(mut a, Stroke, anchor)
-                    }, html.empty)
-                })
-            })?
+            html.render(
+                mut out,
+                fn(mut h) {
+                    html.svg.svg(
+                        mut h,
+                        html.plain,
+                        fn(mut c) {
+                            html.svg.marker(
+                                mut c,
+                                fn(mut a) {
+                                    html.set_id(mut a, anchor)
+                                },
+                                html.empty,
+                            )
+                            html.svg.use(
+                                mut c,
+                                fn(mut a) {
+                                    html.svg.href_id(mut a, anchor)
+                                },
+                                html.empty,
+                            )
+                            html.svg.path(
+                                mut c,
+                                fn(mut a) {
+                                    html.svg.reference(mut a, MarkerEnd, anchor)
+                                    html.svg.paint_server(mut a, Stroke, anchor)
+                                },
+                                html.empty,
+                            )
+                        },
+                    )
+                },
+            )?
         },
         _ => {
-            html.document_with_attrs(mut out, EN, fn(mut a) {
-                html.data(mut a, NONCE, p)
-                html.data(mut a, THEME, p)
-                html.data(mut a, COLOR_SCHEME, p)
-                html.class(mut a, p)
-                html.dir(mut a, Ltr)
-                html.attr(mut a, Lang, p)
-            }, p, fn(mut h) {
-                html.meta(mut h, KEY, p)
-            }, fn(mut b) {
-                html.span_text(mut b, fn(mut a) {
+            html.document_with_attrs(
+                mut out,
+                EN,
+                fn(mut a) {
+                    html.data(mut a, NONCE, p)
+                    html.data(mut a, THEME, p)
+                    html.data(mut a, COLOR_SCHEME, p)
+                    html.class(mut a, p)
+                    html.dir(mut a, Ltr)
                     html.attr(mut a, Lang, p)
-                }, p)
-            })?
+                },
+                p,
+                fn(mut h) {
+                    html.meta(mut h, KEY, p)
+                },
+                fn(mut b) {
+                    html.span_text(
+                        mut b,
+                        fn(mut a) {
+                            html.attr(mut a, Lang, p)
+                        },
+                        p,
+                    )
+                },
+            )?
         },
     }
     Ok(true)
@@ -1570,8 +1804,10 @@ fn compare(ctx: u64, p: String) -> Result[List[Bytes], String] {
                 if verbatim(ctx) {
                     let mut expected = dup(list.slice(want.slots[k], 0, at))
                     list.append(mut expected, payload)
-                    list.append(mut expected,
-                        list.slice(want.slots[k], at + 3, list.len(want.slots[k])))
+                    list.append(
+                        mut expected,
+                        list.slice(want.slots[k], at + 3, list.len(want.slots[k])),
+                    )
                     if got.slots[k] != expected {
                         return Error(note(ctx, "the decoded value is not the payload"))
                     }
@@ -1590,12 +1826,19 @@ fn name_law(p: String) -> Result[(), String] {
         return Ok(())
     }
     let mut out: Bytes = list.new()
-    let rendered = html.render(mut out, fn(mut h) {
-        html.div(mut h, fn(mut a) {
-            html.role(mut a, label)
-            html.data(mut a, label, "v")
-        }, html.empty)
-    })
+    let rendered = html.render(
+        mut out,
+        fn(mut h) {
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.role(mut a, label)
+                    html.data(mut a, label, "v")
+                },
+                html.empty,
+            )
+        },
+    )
     let Ok(()) = rendered else {
         if list.len(out) != 0 {
             return Error(string.from("name: a refused render left bytes in out"))
@@ -1608,8 +1851,10 @@ fn name_law(p: String) -> Result[(), String] {
         list.push(mut shape, small(c))
     }
     list.append(mut shape, string.as_bytes("\u{1}></div>"))
-    if got.shape != shape || list.len(got.slots) != 2 || got.slots[0] != string.as_bytes(p) ||
-        got.slots[1] != string.as_bytes("v") {
+    if got.shape != shape
+        || list.len(got.slots) != 2
+        || got.slots[0] != string.as_bytes(p)
+        || got.slots[1] != string.as_bytes("v") {
         return Error(string.from("name: an accepted name changed the tokens"))
     }
     Ok(())
@@ -1640,18 +1885,24 @@ fn meta_key_law(p: String) -> Result[(), String] {
         return Error(string.from("html.name: accepted a colon-delimited metadata key"))
     }
     let mut out: Bytes = list.new()
-    let rendered = html.render(mut out, fn(mut h) {
-        html.meta_name(mut h, key, "v")
-        html.meta_property(mut h, key, "w")
-    })
+    let rendered = html.render(
+        mut out,
+        fn(mut h) {
+            html.meta_name(mut h, key, "v")
+            html.meta_property(mut h, key, "w")
+        },
+    )
     let Ok(()) = rendered else {
         return Error(string.from("meta_key: rendering an accepted key failed"))
     }
     let got = tokenize(out)
-    if got.shape != string.as_bytes(
-        "<meta name\u{1} content\u{1}><meta property\u{1} content\u{1}>") || list.len(got.slots) !=
-        4 || got.slots[0] != raw || got.slots[1] != string.as_bytes("v") || got.slots[2] != raw ||
-        got.slots[3] != string.as_bytes("w") {
+    if got.shape
+        != string.as_bytes("<meta name\u{1} content\u{1}><meta property\u{1} content\u{1}>")
+        || list.len(got.slots) != 4
+        || got.slots[0] != raw
+        || got.slots[1] != string.as_bytes("v")
+        || got.slots[2] != raw
+        || got.slots[3] != string.as_bytes("w") {
         return Error(string.from("meta_key: an accepted key changed the tokens"))
     }
     Ok(())
@@ -1659,14 +1910,23 @@ fn meta_key_law(p: String) -> Result[(), String] {
 
 fn encode_json_ld_payload(p: String, pretty: bool) -> String {
     let mut ld = string.new()
-    std.json.write(mut ld, pretty, fn(w, mut out) {
-        std.json.object(w, mut out, 0, fn(w2, mut out2, mut items) {
-            std.json.write_member(w2, mut out2, mut items, "@context")
-            std.json.write_string_value(w2, mut out2, "https://schema.org")
-            std.json.write_member(w2, mut out2, mut items, "name")
-            std.json.write_string_value(w2, mut out2, p)
-        })
-    })
+    std.json.write(
+        mut ld,
+        pretty,
+        fn(w, mut out) {
+            std.json.object(
+                w,
+                mut out,
+                0,
+                fn(w2, mut out2, mut items) {
+                    std.json.write_member(w2, mut out2, mut items, "@context")
+                    std.json.write_string_value(w2, mut out2, "https://schema.org")
+                    std.json.write_member(w2, mut out2, mut items, "name")
+                    std.json.write_string_value(w2, mut out2, p)
+                },
+            )
+        },
+    )
     ld
 }
 
@@ -1674,16 +1934,23 @@ fn decode_json_ld_name(raw: Bytes) -> Result[String, String] {
     let Some(text) = string.view_utf8(raw) else {
         return Error(string.from("json_ld: script body is not valid UTF-8"))
     }
-    let parsed = std.json.decode(text, fn(s, mut c) -> Result[String, std.json.Error] {
-        std.json.record_of(s, mut c, string.new(), fn(key, s2, mut c2, mut out) -> Result[(),
-            std.json.Error] {
-            if key == "name" {
-                std.json.read_string(mut out, s2, mut c2)
-            } else {
-                std.json.skip_value(s2, mut c2)
-            }
-        })
-    })
+    let parsed = std.json.decode(
+        text,
+        fn(s, mut c) -> Result[String, std.json.Error] {
+            std.json.record_of(
+                s,
+                mut c,
+                string.new(),
+                fn(key, s2, mut c2, mut out) -> Result[(), std.json.Error] {
+                    if key == "name" {
+                        std.json.read_string(mut out, s2, mut c2)
+                    } else {
+                        std.json.skip_value(s2, mut c2)
+                    }
+                },
+            )
+        },
+    )
     match parsed {
         Ok(take name) => Ok(take name),
         Error(_) => Error(string.from("json_ld: script body is not valid JSON")),
@@ -1694,8 +1961,9 @@ fn has_line_separator(raw: Bytes) -> bool {
     let n = list.len(raw)
     let mut k: u64 = 0
     while k + 2 < n {
-        if raw[k] == 0xe2u8 && raw[k + 1] == 0x80u8 && (raw[k + 2] == 0xa8u8 || raw[k + 2] ==
-            0xa9u8) {
+        if raw[k] == 0xe2u8
+            && raw[k + 1] == 0x80u8
+            && (raw[k + 2] == 0xa8u8 || raw[k + 2] == 0xa9u8) {
             return true
         }
         k += 1
@@ -1706,9 +1974,12 @@ fn has_line_separator(raw: Bytes) -> bool {
 fn check_json_ld_variant(p: String, pretty: bool) -> Result[(), String] {
     let ld = encode_json_ld_payload(p, pretty)
     let mut out: Bytes = list.new()
-    let rendered = html.render(mut out, fn(mut h) {
-        html.script_json_ld(mut h, ld)
-    })
+    let rendered = html.render(
+        mut out,
+        fn(mut h) {
+            html.script_json_ld(mut h, ld)
+        },
+    )
     let Ok(()) = rendered else {
         return Error(string.from("json_ld: valid JSON was refused"))
     }
@@ -1716,8 +1987,9 @@ fn check_json_ld_variant(p: String, pretty: bool) -> Result[(), String] {
         return Error(string.from("json_ld: output holds a line break"))
     }
     let got = tokenize(out)
-    if got.shape != string.as_bytes("<script type\u{1}>T</script>") || list.len(got.slots) != 2 ||
-        got.slots[0] != b"application/ld+json" {
+    if got.shape != string.as_bytes("<script type\u{1}>T</script>")
+        || list.len(got.slots) != 2
+        || got.slots[0] != b"application/ld+json" {
         return Error(string.from("json_ld: payload changed the script token"))
     }
     let body = got.slots[1]
@@ -1739,9 +2011,12 @@ fn json_ld_law(p: String) -> Result[(), String] {
     check_json_ld_variant(p, true)?
     if let Error(_) = std.json.size(p) {
         let mut out = dup(string.as_bytes(SEED))
-        let rendered = html.render(mut out, fn(mut h) {
-            html.script_json_ld(mut h, p)
-        })
+        let rendered = html.render(
+            mut out,
+            fn(mut h) {
+                html.script_json_ld(mut h, p)
+            },
+        )
         let Error(Script) = rendered else {
             return Error(string.from("json_ld: invalid JSON was not refused as Script"))
         }
@@ -1831,8 +2106,10 @@ fn expression_law(p: String) -> Result[(), String] {
     // The first literal is `/a?q=`, the payload as one URL component, `&n=`, the payload.
     let path = second.values[0]
     let total = list.len(path)
-    if total < 8 + size || !starts(path, 0, "/a?q=") || !starts(path, total - size - 3, "&n=") ||
-        list.slice(path, total - size, total) != raw {
+    if total < 8 + size
+        || !starts(path, 0, "/a?q=")
+        || !starts(path, total - size - 3, "&n=")
+        || list.slice(path, total - size, total) != raw {
         return Error(note(9, "the literal lost its static text"))
     }
     if !decodes_to(list.slice(path, 5, total - size - 3), p) {
@@ -1893,16 +2170,23 @@ fn word_is(raw: Bytes, word: String) -> bool {
 }
 
 fn allowed_scheme(scheme: Bytes) -> bool {
-    word_is(scheme, "http") || word_is(scheme, "https") || word_is(scheme, "mailto") || word_is(
-        scheme, "tel")
+    word_is(scheme, "http")
+        || word_is(scheme, "https")
+        || word_is(scheme, "mailto")
+        || word_is(scheme, "tel")
 }
 
 // `//` and then the first byte of a host. A browser reads `\` as `/` and skips extra
 // slashes after a special scheme, so a slash or a backslash there names another host.
 fn names_host(raw: Bytes, at: u64) -> bool {
     let n = list.len(raw)
-    at + 2 < n && raw[at] == b'/' && raw[at + 1] == b'/' && raw[at + 2] != b'/' && raw[at + 2] !=
-        b'\\' && raw[at + 2] != b'?' && raw[at + 2] != b'#'
+    at + 2 < n
+        && raw[at] == b'/'
+        && raw[at + 1] == b'/'
+        && raw[at + 2] != b'/'
+        && raw[at + 2] != b'\\'
+        && raw[at + 2] != b'?'
+        && raw[at + 2] != b'#'
 }
 
 fn url_law(p: String) -> Result[(), String] {
@@ -1923,8 +2207,8 @@ fn url_law(p: String) -> Result[(), String] {
             if !allowed_scheme(scheme) {
                 return Error(string.from("url: a browser reads a scheme that is not allowed"))
             }
-            if (word_is(scheme, "http") || word_is(scheme, "https")) && !names_host(raw,
-                list.len(scheme) + 1) {
+            if (word_is(scheme, "http") || word_is(scheme, "https"))
+                && !names_host(raw, list.len(scheme) + 1) {
                 return Error(string.from("url: http without //host takes its host from the page"))
             }
         },
@@ -1991,14 +2275,25 @@ fn tail_law(p: String) -> Result[(), String] {
         let start = base_url(k)
         let base = option.unwrap(html.url(owned(start)))
         let mut out = dup(string.as_bytes(SEED))
-        let rendered = html.render(mut out, fn(mut h) {
-            html.a(mut h, fn(mut a) {
-                html.href_with(mut a, base, fn(mut t) {
-                    html.segment(mut t, p)
-                    html.query(mut t, Q, p)
-                })
-            }, html.empty)
-        })
+        let rendered = html.render(
+            mut out,
+            fn(mut h) {
+                html.a(
+                    mut h,
+                    fn(mut a) {
+                        html.href_with(
+                            mut a,
+                            base,
+                            fn(mut t) {
+                                html.segment(mut t, p)
+                                html.query(mut t, Q, p)
+                            },
+                        )
+                    },
+                    html.empty,
+                )
+            },
+        )
         // A segment after a query or a fragment, and a segment that names another path, is
         // refused.
         let refusal = k >= 8 || p == "" || p == "." || p == ".."
@@ -2043,10 +2338,10 @@ fn tail_law(p: String) -> Result[(), String] {
             let Ok(after) = std.uri.parse(text) else {
                 return Error(note(k, "tail: std.uri no longer parses the URL"))
             }
-            if optional_bytes(start, before.scheme) != optional_bytes(text, after.scheme) ||
-                host_bytes(start, before) != host_bytes(text, after) || optional_bytes(start,
-                before.port) != optional_bytes(text, after.port) || optional_bytes(start,
-                before.userinfo) != optional_bytes(text, after.userinfo) {
+            if optional_bytes(start, before.scheme) != optional_bytes(text, after.scheme)
+                || host_bytes(start, before) != host_bytes(text, after)
+                || optional_bytes(start, before.port) != optional_bytes(text, after.port)
+                || optional_bytes(start, before.userinfo) != optional_bytes(text, after.userinfo) {
                 return Error(note(k, "tail: a part changed the scheme or the origin"))
             }
             let mut path = span_bytes(start, before.path)
@@ -2056,8 +2351,9 @@ fn tail_law(p: String) -> Result[(), String] {
             list.append(mut path, segment)
             let mut asked = dup(string.as_bytes("q="))
             list.append(mut asked, query)
-            if span_bytes(text, after.path) != path || optional_bytes(text, after.query) != asked ||
-                given(after.fragment) {
+            if span_bytes(text, after.path) != path
+                || optional_bytes(text, after.query) != asked
+                || given(after.fragment) {
                 return Error(note(k, "tail: a part moved into another part of the URL"))
             }
         }
@@ -2315,11 +2611,19 @@ fn anchor_id() -> html.Id {
 fn dress(mut a: html.Attrs, kind: u64, n: u64) {
     match kind {
         0 => {
-            html.svg.transform(mut a, fn(mut t) {
-                html.svg.translate(mut t, number_of(n), number_of(n + 1))
-                html.svg.rotate(mut t, number_of(n + 2))
-                html.svg.rotate_about(mut t, number_of(n + 3), number_of(n + 4), number_of(n + 5))
-            })
+            html.svg.transform(
+                mut a,
+                fn(mut t) {
+                    html.svg.translate(mut t, number_of(n), number_of(n + 1))
+                    html.svg.rotate(mut t, number_of(n + 2))
+                    html.svg.rotate_about(
+                        mut t,
+                        number_of(n + 3),
+                        number_of(n + 4),
+                        number_of(n + 5),
+                    )
+                },
+            )
             html.svg.num(mut a, Opacity, number_of(n + 3))
         },
         1 => {
@@ -2342,17 +2646,40 @@ fn dress(mut a: html.Attrs, kind: u64, n: u64) {
             html.svg.linecap(mut a, Round)
         },
         3 => {
-            html.svg.d(mut a, fn(mut q) {
-                html.svg.move_to(mut q, number_of(n), number_of(n + 1))
-                html.svg.line_to(mut q, number_of(n + 2), number_of(n + 3))
-                html.svg.curve_to(mut q, number_of(n), number_of(n + 1), number_of(n + 2),
-                    number_of(n + 3), number_of(n + 4), number_of(n + 5))
-                html.svg.quad_to(mut q, number_of(n + 1), number_of(n + 2), number_of(n + 3),
-                    number_of(n + 4))
-                html.svg.arc_to(mut q, number_of(n), number_of(n + 1), number_of(n + 2), true,
-                    false, number_of(n + 3), number_of(n + 4))
-                html.svg.close(mut q)
-            })
+            html.svg.d(
+                mut a,
+                fn(mut q) {
+                    html.svg.move_to(mut q, number_of(n), number_of(n + 1))
+                    html.svg.line_to(mut q, number_of(n + 2), number_of(n + 3))
+                    html.svg.curve_to(
+                        mut q,
+                        number_of(n),
+                        number_of(n + 1),
+                        number_of(n + 2),
+                        number_of(n + 3),
+                        number_of(n + 4),
+                        number_of(n + 5),
+                    )
+                    html.svg.quad_to(
+                        mut q,
+                        number_of(n + 1),
+                        number_of(n + 2),
+                        number_of(n + 3),
+                        number_of(n + 4),
+                    )
+                    html.svg.arc_to(
+                        mut q,
+                        number_of(n),
+                        number_of(n + 1),
+                        number_of(n + 2),
+                        true,
+                        false,
+                        number_of(n + 3),
+                        number_of(n + 4),
+                    )
+                    html.svg.close(mut q)
+                },
+            )
             html.svg.paint(mut a, Fill, NoPaint)
             html.svg.reference(mut a, MarkerEnd, anchor_id())
             html.svg.num(mut a, PathLength, number_of(n + 5))
@@ -2375,11 +2702,23 @@ fn dress(mut a: html.Attrs, kind: u64, n: u64) {
             html.svg.num(mut a, Y1, number_of(n + 1))
             html.svg.num(mut a, X2, number_of(n + 2))
             html.svg.num(mut a, Y2, number_of(n + 3))
-            html.svg.gradient_transform(mut a, fn(mut t) {
-                html.svg.scale(mut t, number_of(n), number_of(n + 1))
-                html.svg.matrix(mut t, [number_of(n), number_of(n + 1), number_of(n + 2), number_of(
-                    n + 3), number_of(n + 4), number_of(n + 5)])
-            })
+            html.svg.gradient_transform(
+                mut a,
+                fn(mut t) {
+                    html.svg.scale(mut t, number_of(n), number_of(n + 1))
+                    html.svg.matrix(
+                        mut t,
+                        [
+                            number_of(n),
+                            number_of(n + 1),
+                            number_of(n + 2),
+                            number_of(n + 3),
+                            number_of(n + 4),
+                            number_of(n + 5),
+                        ],
+                    )
+                },
+            )
             html.svg.spread(mut a, Reflect)
         },
         7 => {
@@ -2398,8 +2737,13 @@ fn dress(mut a: html.Attrs, kind: u64, n: u64) {
                 html.svg.orient(mut a, Angle(number_of(n + 4)))
             }
             html.svg.marker_units(mut a, StrokeWidth)
-            html.svg.view_box(mut a, number_of(n), number_of(n + 1), number_of(n + 2), number_of(n +
-                3))
+            html.svg.view_box(
+                mut a,
+                number_of(n),
+                number_of(n + 1),
+                number_of(n + 2),
+                number_of(n + 3),
+            )
             html.svg.preserve_aspect_ratio(mut a, XMidYMax, Slice)
         },
         9 => {
@@ -2414,29 +2758,45 @@ fn dress(mut a: html.Attrs, kind: u64, n: u64) {
             html.svg.num(mut a, Y, number_of(n + 1))
         },
         11 => {
-            html.svg.points(mut a, fn(mut q) {
-                html.svg.point(mut q, number_of(n), number_of(n + 1))
-                html.svg.point(mut q, number_of(n + 2), number_of(n + 3))
-            })
-            html.svg.dasharray(mut a, fn(mut q) {
-                html.svg.number(mut q, number_of(n + 4))
-                html.svg.number(mut q, number_of(n + 5))
-            })
+            html.svg.points(
+                mut a,
+                fn(mut q) {
+                    html.svg.point(mut q, number_of(n), number_of(n + 1))
+                    html.svg.point(mut q, number_of(n + 2), number_of(n + 3))
+                },
+            )
+            html.svg.dasharray(
+                mut a,
+                fn(mut q) {
+                    html.svg.number(mut q, number_of(n + 4))
+                    html.svg.number(mut q, number_of(n + 5))
+                },
+            )
             html.svg.paint(mut a, Stroke, CurrentColor)
             html.svg.num(mut a, StrokeDashoffset, number_of(n))
             html.svg.reference(mut a, MarkerStart, anchor_id())
             html.svg.reference(mut a, MarkerMid, anchor_id())
         },
         13 => {
-            html.svg.view_box(mut a, number_of(n), number_of(n + 1), number_of(n + 2), number_of(n +
-                3))
+            html.svg.view_box(
+                mut a,
+                number_of(n),
+                number_of(n + 1),
+                number_of(n + 2),
+                number_of(n + 3),
+            )
             html.svg.preserve_aspect_ratio(mut a, NoAlign, Meet)
             html.svg.percent(mut a, Width, number_of(n + 4))
         },
         14 => {
             html.set_id(mut a, anchor_id())
-            html.svg.view_box(mut a, number_of(n), number_of(n + 1), number_of(n + 2), number_of(n +
-                3))
+            html.svg.view_box(
+                mut a,
+                number_of(n),
+                number_of(n + 1),
+                number_of(n + 2),
+                number_of(n + 3),
+            )
         },
         15 => {
             html.svg.num(mut a, Cx, number_of(n))
@@ -2455,9 +2815,12 @@ fn dress(mut a: html.Attrs, kind: u64, n: u64) {
             html.svg.num(mut a, StrokeOpacity, number_of(n + 4))
         },
         17 => {
-            html.svg.points(mut a, fn(mut q) {
-                html.svg.point(mut q, number_of(n), number_of(n + 1))
-            })
+            html.svg.points(
+                mut a,
+                fn(mut q) {
+                    html.svg.point(mut q, number_of(n), number_of(n + 1))
+                },
+            )
             html.svg.paint_server(mut a, Fill, anchor_id())
             html.svg.reference(mut a, ClipPath, anchor_id())
         },
@@ -2507,9 +2870,13 @@ fn inside(mut c: html.Writer, code: List[u64], node: u64, depth: u64, kind: u64)
         _ => {
             html.div_text(mut c, html.plain, sample(pick(code, node, 3)))
             if depth < DEPTH {
-                html.svg.svg(mut c, html.plain, fn(mut d) {
-                    grow(mut d, code, node * 3 + 1, depth + 1)
-                })
+                html.svg.svg(
+                    mut c,
+                    html.plain,
+                    fn(mut d) {
+                        grow(mut d, code, node * 3 + 1, depth + 1)
+                    },
+                )
             }
         },
     }
@@ -2544,25 +2911,37 @@ fn grow(mut h: html.Writer, code: List[u64], node: u64, depth: u64) {
         21 => html.svg.stop,
         _ => html.a,
     }
-    make(mut h, fn(mut a) {
-        dress(mut a, kind, n)
-    }, fn(mut c) {
-        inside(mut c, code, node, depth, kind)
-    })
+    make(
+        mut h,
+        fn(mut a) {
+            dress(mut a, kind, n)
+        },
+        fn(mut c) {
+            inside(mut c, code, node, depth, kind)
+        },
+    )
 }
 
 fn drawing(mut h: html.Writer, code: List[u64]) {
-    html.div(mut h, html.plain, fn(mut c) {
-        html.svg.svg(mut c, fn(mut a) {
-            html.svg.view_box(mut a, number_of(0), number_of(1), number_of(4), number_of(5))
-            html.svg.num(mut a, Width, number_of(4))
-        }, fn(mut d) {
-            for i in 0u64 .. 3 {
-                grow(mut d, code, 1 + i, 1)
-            }
-        })
-        html.p_text(mut c, html.plain, "after")
-    })
+    html.div(
+        mut h,
+        html.plain,
+        fn(mut c) {
+            html.svg.svg(
+                mut c,
+                fn(mut a) {
+                    html.svg.view_box(mut a, number_of(0), number_of(1), number_of(4), number_of(5))
+                    html.svg.num(mut a, Width, number_of(4))
+                },
+                fn(mut d) {
+                    for i in 0u64 .. 3 {
+                        grow(mut d, code, 1 + i, 1)
+                    }
+                },
+            )
+            html.p_text(mut c, html.plain, "after")
+        },
+    )
 }
 
 // The same tree as the tokens a parser gives back, written from SVG 2's attribute names.
@@ -2845,9 +3224,12 @@ fn grown(mut doc: Doc, code: List[u64], node: u64, depth: u64) {
 
 fn tree_law(code: List[u64]) -> Result[(), String] {
     let mut out: Bytes = list.new()
-    let rendered = html.render(mut out, fn(mut h) {
-        drawing(mut h, code)
-    })
+    let rendered = html.render(
+        mut out,
+        fn(mut h) {
+            drawing(mut h, code)
+        },
+    )
     let Ok(()) = rendered else {
         return Error(string.from("an SVG tree was refused"))
     }
@@ -2884,31 +3266,46 @@ fn tree_law(code: List[u64]) -> Result[(), String] {
 
 // The sparkline of the README.
 fn spark(mut h: html.Writer, values: List[f64]) {
-    html.svg.svg(mut h, fn(mut a) {
-        html.svg.view_box(mut a, 0.0, 0.0, 100.0, 40.0)
-        html.role(mut a, IMG)
-    }, fn(mut c) {
-        html.svg.title_text(mut c, html.plain, "Latency, last runs")
-        html.svg.line(mut c, fn(mut a) {
-            html.svg.num(mut a, X1, 0.0)
-            html.svg.num(mut a, Y1, 40.0)
-            html.svg.num(mut a, X2, 100.0)
-            html.svg.num(mut a, Y2, 40.0)
-            html.svg.paint(mut a, Stroke, CurrentColor)
-        }, html.empty)
-        html.svg.polyline(mut c, fn(mut a) {
-            html.svg.points(mut a, fn(mut p) {
-                let mut x: f64 = 0.0
-                for v in values {
-                    html.svg.point(mut p, x, 40.0 - v)
-                    x += 10.0
-                }
-            })
-            html.svg.paint(mut a, Fill, NoPaint)
-            html.svg.paint(mut a, Stroke, Rgb(18, 113, 204))
-            html.svg.num(mut a, StrokeWidth, 1.5)
-        }, html.empty)
-    })
+    html.svg.svg(
+        mut h,
+        fn(mut a) {
+            html.svg.view_box(mut a, 0.0, 0.0, 100.0, 40.0)
+            html.role(mut a, IMG)
+        },
+        fn(mut c) {
+            html.svg.title_text(mut c, html.plain, "Latency, last runs")
+            html.svg.line(
+                mut c,
+                fn(mut a) {
+                    html.svg.num(mut a, X1, 0.0)
+                    html.svg.num(mut a, Y1, 40.0)
+                    html.svg.num(mut a, X2, 100.0)
+                    html.svg.num(mut a, Y2, 40.0)
+                    html.svg.paint(mut a, Stroke, CurrentColor)
+                },
+                html.empty,
+            )
+            html.svg.polyline(
+                mut c,
+                fn(mut a) {
+                    html.svg.points(
+                        mut a,
+                        fn(mut p) {
+                            let mut x: f64 = 0.0
+                            for v in values {
+                                html.svg.point(mut p, x, 40.0 - v)
+                                x += 10.0
+                            }
+                        },
+                    )
+                    html.svg.paint(mut a, Fill, NoPaint)
+                    html.svg.paint(mut a, Stroke, Rgb(18, 113, 204))
+                    html.svg.num(mut a, StrokeWidth, 1.5)
+                },
+                html.empty,
+            )
+        },
+    )
 }
 
 type Ticket {
@@ -2918,21 +3315,33 @@ type Ticket {
 
 // The board row of the README.
 fn board_row(mut h: html.Writer, t: Ticket) {
-    html.div(mut h, fn(mut a) {
-        html.class(mut a, "ticket")
-        html.data_u64(mut a, KEY, t.id)
-        html.data_expression(mut a, option.unwrap(html.data_key("action")), fn(mut e) {
-            html.js(mut e, b"$_sel = ")
-            html.js_u64(mut e, t.id)
-        })
-    }, fn(mut c) {
-        html.strong(mut c, html.plain, fn(mut s) {
-            html.text(mut s, "#")
-            html.text_u64(mut s, t.id)
-            html.text(mut s, " ")
-            html.text(mut s, t.title)
-        })
-    })
+    html.div(
+        mut h,
+        fn(mut a) {
+            html.class(mut a, "ticket")
+            html.data_u64(mut a, KEY, t.id)
+            html.data_expression(
+                mut a,
+                option.unwrap(html.data_key("action")),
+                fn(mut e) {
+                    html.js(mut e, b"$_sel = ")
+                    html.js_u64(mut e, t.id)
+                },
+            )
+        },
+        fn(mut c) {
+            html.strong(
+                mut c,
+                html.plain,
+                fn(mut s) {
+                    html.text(mut s, "#")
+                    html.text_u64(mut s, t.id)
+                    html.text(mut s, " ")
+                    html.text(mut s, t.title)
+                },
+            )
+        },
+    )
 }
 
 // ---------------------------------------------------------------------------------------
@@ -2945,8 +3354,9 @@ fn l1_payloads_change_no_token() -> Result[(), ()] {
     let honest = tokenize(string.as_bytes("<div title=\"Zq7\"></div>"))
     let broken = tokenize(string.as_bytes("<div title=\"\" onmouseover=\"alert(1)\"></div>"))
     let opened = tokenize(string.as_bytes("<textarea>&#10;</textarea><script>x</script>"))
-    if honest.shape == broken.shape || honest.shape != string.as_bytes("<div title\u{1}></div>") ||
-        opened.shape != string.as_bytes("<textarea>T</textarea><script>T</script>") {
+    if honest.shape == broken.shape
+        || honest.shape != string.as_bytes("<div title\u{1}></div>")
+        || opened.shape != string.as_bytes("<textarea>T</textarea><script>T</script>") {
         fail("the tokenizer oracle misreads its own examples")
     }
     drive(token_law)
@@ -2961,8 +3371,9 @@ fn l2_values_stay_in_their_literal() -> Result[(), ()] {
     let broken = scan_js(string.as_bytes("$x = ''; alert(1); '' + 1"))
     match (escaped, broken) {
         (Some(good), Some(bad)) => {
-            if good.code != string.as_bytes("$x = S + 1") || bad.code == good.code ||
-                good.values[0] != string.as_bytes("'; alert(1); '") {
+            if good.code != string.as_bytes("$x = S + 1")
+                || bad.code == good.code
+                || good.values[0] != string.as_bytes("'; alert(1); '") {
                 fail("the literal scanner misreads its own examples")
             }
         },
@@ -3013,220 +3424,442 @@ fn l4_output_holds_no_line_break() -> Result[(), ()] {
 fn l5_escaping_table() -> Result[(), ()] {
     let mut bad = string.new()
     // Text: `&`, `<` and `>` only. Quotes are text.
-    row(mut bad, "<div>a&lt;b&gt;&amp;\"c'</div>", fn(mut h) {
-        html.div_text(mut h, html.plain, "a<b>&\"c'")
-    })
+    row(
+        mut bad,
+        "<div>a&lt;b&gt;&amp;\"c'</div>",
+        fn(mut h) {
+            html.div_text(mut h, html.plain, "a<b>&\"c'")
+        },
+    )
     // Attribute value: `"` too.
-    row(mut bad, "<div title=\"a&lt;b&gt;&amp;&quot;c'\"></div>", fn(mut h) {
-        html.div(mut h, fn(mut a) {
-            html.attr(mut a, Title, "a<b>&\"c'")
-        }, html.empty)
-    })
+    row(
+        mut bad,
+        "<div title=\"a&lt;b&gt;&amp;&quot;c'\"></div>",
+        fn(mut h) {
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.attr(mut a, Title, "a<b>&\"c'")
+                },
+                html.empty,
+            )
+        },
+    )
     // LF, CR and U+0000.
-    row(mut bad, "<div title=\"x&#10;y&#13;z\u{fffd}\">x&#10;y&#13;z\u{fffd}</div>", fn(mut h) {
-        html.div_text(mut h, fn(mut a) {
-            html.attr(mut a, Title, "x\ny\rz\0")
-        }, "x\ny\rz\0")
-    })
+    row(
+        mut bad,
+        "<div title=\"x&#10;y&#13;z\u{fffd}\">x&#10;y&#13;z\u{fffd}</div>",
+        fn(mut h) {
+            html.div_text(
+                mut h,
+                fn(mut a) {
+                    html.attr(mut a, Title, "x\ny\rz\0")
+                },
+                "x\ny\rz\0",
+            )
+        },
+    )
     // A parser drops one line break after `<pre>` and `<textarea>`.
-    row(mut bad, "<pre>&#10;&#10;x</pre><textarea>&#10;&lt;/textarea&gt;</textarea>", fn(mut h) {
-        html.pre(mut h, html.plain, fn(mut c) {
-            html.text(mut c, "\nx")
-        })
-        html.textarea(mut h, html.plain, "</textarea>")
-    })
+    row(
+        mut bad,
+        "<pre>&#10;&#10;x</pre><textarea>&#10;&lt;/textarea&gt;</textarea>",
+        fn(mut h) {
+            html.pre(
+                mut h,
+                html.plain,
+                fn(mut c) {
+                    html.text(mut c, "\nx")
+                },
+            )
+            html.textarea(mut h, html.plain, "</textarea>")
+        },
+    )
     // A string value in an expression: every byte JavaScript, HTML or Datastar reads.
-    row(mut bad,
+    row(
+        mut bad,
         "<button data-action=\"$x = 'a\\u0027b\\u0022c\\u005cd\\u0024e\\u0040f\\u003cg\\u003eh\\u0026i\\u0060j\\u2028k\\u000al\\u2029\\u007f'\"></button>",
         fn(mut h) {
-        html.button(mut h, fn(mut a) {
-            html.data_expression(mut a, option.unwrap(html.data_key("action")), fn(mut e) {
-                html.js(mut e, b"$x = ")
-                html.js_str(mut e, "a'b\"c\\d$e@f<g>h&i`j\u{2028}k\nl\u{2029}\u{7f}")
-            })
-        }, html.empty)
-    })
+            html.button(
+                mut h,
+                fn(mut a) {
+                    html.data_expression(
+                        mut a,
+                        option.unwrap(html.data_key("action")),
+                        fn(mut e) {
+                            html.js(mut e, b"$x = ")
+                            html.js_str(mut e, "a'b\"c\\d$e@f<g>h&i`j\u{2028}k\nl\u{2029}\u{7f}")
+                        },
+                    )
+                },
+                html.empty,
+            )
+        },
+    )
     // Static code is escaped as attribute text; a negative number is parenthesized.
-    row(mut bad, "<div data-visible=\"$a &amp;&amp; $b &lt; 2\" data-content=\"$n - (-5)\"></div>",
+    row(
+        mut bad,
+        "<div data-visible=\"$a &amp;&amp; $b &lt; 2\" data-content=\"$n - (-5)\"></div>",
         fn(mut h) {
-        html.div(mut h, fn(mut a) {
-            html.data_expression(mut a, option.unwrap(html.data_key("visible")), fn(mut e) {
-                html.js(mut e, b"$a && $b < 2")
-            })
-            html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
-                html.js(mut e, b"$n - ")
-                html.js_i64(mut e, 0 - 5)
-            })
-        }, html.empty)
-    })
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.data_expression(
+                        mut a,
+                        option.unwrap(html.data_key("visible")),
+                        fn(mut e) {
+                            html.js(mut e, b"$a && $b < 2")
+                        },
+                    )
+                    html.data_expression(
+                        mut a,
+                        option.unwrap(html.data_key("content")),
+                        fn(mut e) {
+                            html.js(mut e, b"$n - ")
+                            html.js_i64(mut e, 0 - 5)
+                        },
+                    )
+                },
+                html.empty,
+            )
+        },
+    )
     // URL parts: everything but RFC 3986 unreserved characters is percent-encoded, and the
     // `&` between pairs is an attribute `&amp;`.
-    row(mut bad, "<a href=\"/t/a%20b%2Fc%3Fd/7?q=x%26y%3D&amp;q=7\"></a>", fn(mut h) {
-        let base = option.unwrap(html.url(string.from("/t")))
-        html.a(mut h, fn(mut a) {
-            html.href_with(mut a, base, fn(mut t) {
-                html.segment(mut t, "a b/c?d")
-                html.segment_u64(mut t, 7)
-                html.query(mut t, Q, "x&y=")
-                html.query_u64(mut t, Q, 7)
-            })
-        }, html.empty)
-    })
+    row(
+        mut bad,
+        "<a href=\"/t/a%20b%2Fc%3Fd/7?q=x%26y%3D&amp;q=7\"></a>",
+        fn(mut h) {
+            let base = option.unwrap(html.url(string.from("/t")))
+            html.a(
+                mut h,
+                fn(mut a) {
+                    html.href_with(
+                        mut a,
+                        base,
+                        fn(mut t) {
+                            html.segment(mut t, "a b/c?d")
+                            html.segment_u64(mut t, 7)
+                            html.query(mut t, Q, "x&y=")
+                            html.query_u64(mut t, Q, 7)
+                        },
+                    )
+                },
+                html.empty,
+            )
+        },
+    )
     // Integers at their limits.
-    row(mut bad, "<i>-9223372036854775808 18446744073709551615</i>", fn(mut h) {
-        html.i(mut h, html.plain, fn(mut c) {
-            html.text_i64(mut c, 0 - 9223372036854775807 - 1)
-            html.text(mut c, " ")
-            html.text_u64(mut c, 18446744073709551615)
-        })
-    })
+    row(
+        mut bad,
+        "<i>-9223372036854775808 18446744073709551615</i>",
+        fn(mut h) {
+            html.i(
+                mut h,
+                html.plain,
+                fn(mut c) {
+                    html.text_i64(mut c, 0 - 9223372036854775807 - 1)
+                    html.text(mut c, " ")
+                    html.text_u64(mut c, 18446744073709551615)
+                },
+            )
+        },
+    )
     // A boolean attribute is present or absent; a style takes numbers only.
-    row(mut bad,
+    row(
+        mut bad,
         "<input type=\"checkbox\" disabled maxlength=\"5\" aria-expanded=\"false\" style=\"width:40%\">",
         fn(mut h) {
-        html.input(mut h, fn(mut a) {
-            html.input_type(mut a, Checkbox)
-            html.flag(mut a, Disabled, true)
-            html.flag(mut a, Checked, false)
-            html.num(mut a, Maxlength, 5)
-            html.toggle(mut a, AriaExpanded, false)
-            html.style(mut a, fn(mut s) {
-                html.css(mut s, b"width:")
-                html.css_u64(mut s, 40)
-                html.css(mut s, b"%")
-            })
-        })
-    })
+            html.input(
+                mut h,
+                fn(mut a) {
+                    html.input_type(mut a, Checkbox)
+                    html.flag(mut a, Disabled, true)
+                    html.flag(mut a, Checked, false)
+                    html.num(mut a, Maxlength, 5)
+                    html.toggle(mut a, AriaExpanded, false)
+                    html.style(
+                        mut a,
+                        fn(mut s) {
+                            html.css(mut s, b"width:")
+                            html.css_u64(mut s, 40)
+                            html.css(mut s, b"%")
+                        },
+                    )
+                },
+            )
+        },
+    )
     // The board row of the README.
-    row(mut bad,
+    row(
+        mut bad,
         "<div class=\"ticket\" data-ticket=\"17\" data-action=\"$_sel = 17\"><strong>#17 Fix &lt;login&gt;</strong></div>",
         fn(mut h) {
-        board_row(mut h, Ticket(id: 17, title: "Fix <login>"))
-    })
+            board_row(mut h, Ticket(id: 17, title: "Fix <login>"))
+        },
+    )
     // The sparkline of the README: explicit end tags, `viewBox` in its case, numbers with
     // no exponent and no trailing zero.
     let mut latency: List[f64] = list.new()
     list.push(mut latency, 12.0)
     list.push(mut latency, 30.5)
     list.push(mut latency, 8.25)
-    row(mut bad,
+    row(
+        mut bad,
         "<svg viewBox=\"0 0 100 40\" role=\"img\"><title>Latency, last runs</title><line x1=\"0\" y1=\"40\" x2=\"100\" y2=\"40\" stroke=\"currentColor\"></line><polyline points=\"0,28 10,9.5 20,31.75\" fill=\"none\" stroke=\"#1271cc\" stroke-width=\"1.5\"></polyline></svg>",
         fn(mut h) {
-        spark(mut h, latency)
-    })
+            spark(mut h, latency)
+        },
+    )
     // A number that is not finite is written as a word no SVG reader takes for a number,
     // and negative zero as zero. Text in `text` is escaped as HTML text.
-    row(mut bad, "<text x=\"NaN\" y=\"inf\" dx=\"-inf\" dy=\"0\">a&lt;b&amp;</text>", fn(mut h) {
-        let zero: f64 = 0.0
-        html.svg.text_text(mut h, fn(mut a) {
-            html.svg.num(mut a, X, zero / zero)
-            html.svg.num(mut a, Y, 1.0 / zero)
-            html.svg.num(mut a, Dx, -1.0 / zero)
-            html.svg.num(mut a, Dy, -0.0)
-        }, "a<b&")
-    })
+    row(
+        mut bad,
+        "<text x=\"NaN\" y=\"inf\" dx=\"-inf\" dy=\"0\">a&lt;b&amp;</text>",
+        fn(mut h) {
+            let zero: f64 = 0.0
+            html.svg.text_text(
+                mut h,
+                fn(mut a) {
+                    html.svg.num(mut a, X, zero / zero)
+                    html.svg.num(mut a, Y, 1.0 / zero)
+                    html.svg.num(mut a, Dx, -1.0 / zero)
+                    html.svg.num(mut a, Dy, -0.0)
+                },
+                "a<b&",
+            )
+        },
+    )
     // Resource URLs and the document skeleton.
     let sheet = option.unwrap(html.asset(b"/app.css"))
     let module = option.unwrap(html.asset(b"https://cdn.example.com/d.js?v=1&m=2"))
     let mut page: Bytes = list.new()
-    let whole = html.document(mut page, EN, "A & B", fn(mut h) {
-        html.link(mut h, Stylesheet, sheet)
-        html.script_src(mut h, module, Module)
-    }, fn(mut b) {
-        html.p_text(mut b, html.plain, "x")
-    })
+    let whole = html.document(
+        mut page,
+        EN,
+        "A & B",
+        fn(mut h) {
+            html.link(mut h, Stylesheet, sheet)
+            html.script_src(mut h, module, Module)
+        },
+        fn(mut b) {
+            html.p_text(mut b, html.plain, "x")
+        },
+    )
     let Ok(()) = whole else {
         fail("the document was refused")
     }
-    if page != string.as_bytes(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A &amp; B</title><link rel=\"stylesheet\" href=\"/app.css\"><script src=\"https://cdn.example.com/d.js?v=1&amp;m=2\" type=\"module\"></script></head><body><p>x</p></body></html>") {
+    if page
+        != string.as_bytes(
+            "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>A &amp; B</title><link rel=\"stylesheet\" href=\"/app.css\"><script src=\"https://cdn.example.com/d.js?v=1&amp;m=2\" type=\"module\"></script></head><body><p>x</p></body></html>",
+        ) {
         string.push(mut bad, "\nthe document skeleton differs")
     }
     // Refusals the design states. Each leaves `out` as it was.
-    refused(mut bad, "script end tag", Script, fn(mut h) {
-        html.script(mut h, b"a</ScRiPt >")
-    })
-    refused(mut bad, "script comment", Script, fn(mut h) {
-        html.script(mut h, b"<!--")
-    })
-    refused(mut bad, "script line break", Script, fn(mut h) {
-        html.script(mut h, b"a\nb")
-    })
-    refused(mut bad, "style end tag", Script, fn(mut h) {
-        html.style_block(mut h, b"p{}</STYLE>")
-    })
-    refused(mut bad, "style url", Style, fn(mut h) {
-        html.div(mut h, fn(mut a) {
-            html.style(mut a, fn(mut s) {
-                html.css(mut s, b"background:URL(x)")
-            })
-        }, html.empty)
-    })
-    refused(mut bad, "style escape", Style, fn(mut h) {
-        html.div(mut h, fn(mut a) {
-            html.style(mut a, fn(mut s) {
-                html.css(mut s, b"color:\\72 ed")
-            })
-        }, html.empty)
-    })
-    refused(mut bad, "template literal", Expression, fn(mut h) {
-        html.div(mut h, fn(mut a) {
-            html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
-                html.js(mut e, b"`")
-                html.js_str(mut e, "x")
-                html.js(mut e, b"`")
-            })
-        }, html.empty)
-    })
-    refused(mut bad, "regular expression or comment", Expression, fn(mut h) {
-        html.div(mut h, fn(mut a) {
-            html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
-                html.js(mut e, b"$a / ")
-                html.js_str(mut e, "x")
-            })
-        }, html.empty)
-    })
-    refused(mut bad, "open literal", Expression, fn(mut h) {
-        html.div(mut h, fn(mut a) {
-            html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
-                html.js(mut e, b"'open")
-            })
-        }, html.empty)
-    })
-    refused(mut bad, "hole after a backslash", Expression, fn(mut h) {
-        html.div(mut h, fn(mut a) {
-            html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
-                html.js(mut e, b"'\\")
-                html.js_str(mut e, "x")
-                html.js(mut e, b"'")
-            })
-        }, html.empty)
-    })
-    refused(mut bad, "URL component in code", Expression, fn(mut h) {
-        html.div(mut h, fn(mut a) {
-            html.data_expression(mut a, option.unwrap(html.data_key("content")), fn(mut e) {
-                html.js_uri(mut e, "x")
-            })
-        }, html.empty)
-    })
+    refused(
+        mut bad,
+        "script end tag",
+        Script,
+        fn(mut h) {
+            html.script(mut h, b"a</ScRiPt >")
+        },
+    )
+    refused(
+        mut bad,
+        "script comment",
+        Script,
+        fn(mut h) {
+            html.script(mut h, b"<!--")
+        },
+    )
+    refused(
+        mut bad,
+        "script line break",
+        Script,
+        fn(mut h) {
+            html.script(mut h, b"a\nb")
+        },
+    )
+    refused(
+        mut bad,
+        "style end tag",
+        Script,
+        fn(mut h) {
+            html.style_block(mut h, b"p{}</STYLE>")
+        },
+    )
+    refused(
+        mut bad,
+        "style url",
+        Style,
+        fn(mut h) {
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.style(
+                        mut a,
+                        fn(mut s) {
+                            html.css(mut s, b"background:URL(x)")
+                        },
+                    )
+                },
+                html.empty,
+            )
+        },
+    )
+    refused(
+        mut bad,
+        "style escape",
+        Style,
+        fn(mut h) {
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.style(
+                        mut a,
+                        fn(mut s) {
+                            html.css(mut s, b"color:\\72 ed")
+                        },
+                    )
+                },
+                html.empty,
+            )
+        },
+    )
+    refused(
+        mut bad,
+        "template literal",
+        Expression,
+        fn(mut h) {
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.data_expression(
+                        mut a,
+                        option.unwrap(html.data_key("content")),
+                        fn(mut e) {
+                            html.js(mut e, b"`")
+                            html.js_str(mut e, "x")
+                            html.js(mut e, b"`")
+                        },
+                    )
+                },
+                html.empty,
+            )
+        },
+    )
+    refused(
+        mut bad,
+        "regular expression or comment",
+        Expression,
+        fn(mut h) {
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.data_expression(
+                        mut a,
+                        option.unwrap(html.data_key("content")),
+                        fn(mut e) {
+                            html.js(mut e, b"$a / ")
+                            html.js_str(mut e, "x")
+                        },
+                    )
+                },
+                html.empty,
+            )
+        },
+    )
+    refused(
+        mut bad,
+        "open literal",
+        Expression,
+        fn(mut h) {
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.data_expression(
+                        mut a,
+                        option.unwrap(html.data_key("content")),
+                        fn(mut e) {
+                            html.js(mut e, b"'open")
+                        },
+                    )
+                },
+                html.empty,
+            )
+        },
+    )
+    refused(
+        mut bad,
+        "hole after a backslash",
+        Expression,
+        fn(mut h) {
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.data_expression(
+                        mut a,
+                        option.unwrap(html.data_key("content")),
+                        fn(mut e) {
+                            html.js(mut e, b"'\\")
+                            html.js_str(mut e, "x")
+                            html.js(mut e, b"'")
+                        },
+                    )
+                },
+                html.empty,
+            )
+        },
+    )
+    refused(
+        mut bad,
+        "URL component in code",
+        Expression,
+        fn(mut h) {
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.data_expression(
+                        mut a,
+                        option.unwrap(html.data_key("content")),
+                        fn(mut e) {
+                            html.js_uri(mut e, "x")
+                        },
+                    )
+                },
+                html.empty,
+            )
+        },
+    )
     // Checked constructors return None; none has a sentinel value.
-    if given(html.name("")) || given(html.name("a b")) || given(html.name("x\"y")) || given(
-        html.name("9a")) || given(html.name("a=b")) || given(html.name("a>b")) || given(
-        html.name("og:title")) || given(html.name("twitter:card")) || given(
-        html.name("a123456789b123456789c123456789d123456789e12345678")) || !given(
-        html.name("click__debounce.500ms")) {
+    if given(html.name(""))
+        || given(html.name("a b"))
+        || given(html.name("x\"y"))
+        || given(html.name("9a"))
+        || given(html.name("a=b"))
+        || given(html.name("a>b"))
+        || given(html.name("og:title"))
+        || given(html.name("twitter:card"))
+        || given(html.name("a123456789b123456789c123456789d123456789e12345678"))
+        || !given(html.name("click__debounce.500ms")) {
         string.push(mut bad, "\nhtml.name admits the wrong set")
     }
-    if given(html.id(string.from(""))) || given(html.id(string.from("a b"))) || given(
-        html.id(string.from("1a"))) || given(html.id(string.from("a\"b"))) || !given(
-        html.id(string.from("row-7:a.b_c"))) {
+    if given(html.id(string.from("")))
+        || given(html.id(string.from("a b")))
+        || given(html.id(string.from("1a")))
+        || given(html.id(string.from("a\"b")))
+        || !given(html.id(string.from("row-7:a.b_c"))) {
         string.push(mut bad, "\nhtml.id admits the wrong set")
     }
-    if given(html.asset(b"//evil.example/x.js")) || given(html.asset(b"http://example.com/x.js")) ||
-        given(html.asset(b"javascript:alert(1)")) || given(html.asset(b"/a b.js")) || given(
-        html.asset(b"x.js")) || given(html.asset(b"https:evil.example/x.js")) || given(
-        html.asset(b"/\\evil.example/x.js")) || given(html.asset(b"/a\n.js")) || given(
-        html.asset(b"")) || !given(html.asset(b"/app.js")) {
+    if given(html.asset(b"//evil.example/x.js"))
+        || given(html.asset(b"http://example.com/x.js"))
+        || given(html.asset(b"javascript:alert(1)"))
+        || given(html.asset(b"/a b.js"))
+        || given(html.asset(b"x.js"))
+        || given(html.asset(b"https:evil.example/x.js"))
+        || given(html.asset(b"/\\evil.example/x.js"))
+        || given(html.asset(b"/a\n.js"))
+        || given(html.asset(b""))
+        || !given(html.asset(b"/app.js")) {
         string.push(mut bad, "\nhtml.asset admits the wrong set")
     }
     if bad != "" {
@@ -3244,14 +3877,22 @@ fn l5_escaping_table() -> Result[(), ()] {
 @test
 fn l6_svg_trees_read_back() -> Result[(), ()] {
     let fixed = tokenize(string.as_bytes(
-        "<svg viewbox=\"0 0 1 1\"><clippath></clippath><foreignobject><p>x</p></foreignobject><title>&lt;</title></svg><title>&lt;</title>"))
-    let broken = tokenize(
-        string.as_bytes("<svg><g><path d=\"M0 0\"/><text><![CDATA[<b>]]></text><div></div>"))
-    if fixed.shape != string.as_bytes(
-        "<\u{2}svg viewBox\u{1}><\u{2}clipPath></\u{2}clipPath><\u{2}foreignObject><p>T</p></\u{2}foreignObject><\u{2}title>T</\u{2}title></\u{2}svg><title>T</title>") ||
-        !fixed.respelled || broken.shape != string.as_bytes(
-        "<\u{2}svg><\u{2}g><\u{2}path d\u{1}></\u{2}path><\u{2}text>T</\u{2}text></\u{2}g></\u{2}svg><div></div>") ||
-        broken.respelled || broken.slots[1] != string.as_bytes("<b>") {
+        "<svg viewbox=\"0 0 1 1\"><clippath></clippath><foreignobject><p>x</p></foreignobject><title>&lt;</title></svg><title>&lt;</title>",
+    ))
+    let broken = tokenize(string.as_bytes(
+        "<svg><g><path d=\"M0 0\"/><text><![CDATA[<b>]]></text><div></div>",
+    ))
+    if fixed.shape
+        != string.as_bytes(
+            "<\u{2}svg viewBox\u{1}><\u{2}clipPath></\u{2}clipPath><\u{2}foreignObject><p>T</p></\u{2}foreignObject><\u{2}title>T</\u{2}title></\u{2}svg><title>T</title>",
+        )
+        || !fixed.respelled
+        || broken.shape
+            != string.as_bytes(
+                "<\u{2}svg><\u{2}g><\u{2}path d\u{1}></\u{2}path><\u{2}text>T</\u{2}text></\u{2}g></\u{2}svg><div></div>",
+            )
+        || broken.respelled
+        || broken.slots[1] != string.as_bytes("<b>") {
         fail("the tree builder oracle misreads its own examples")
     }
     let mut config = std.prop.config()
@@ -3261,9 +3902,21 @@ fn l6_svg_trees_read_back() -> Result[(), ()] {
 
 @test
 fn custom_elements_compose_in_the_document_buffer() -> Result[(), ()] {
-    for s in ["plain", "-wrong", "X-widget", "x-w id", "x->", "annotation-xml", "color-profile",
-        "font-face", "font-face-src", "font-face-uri", "font-face-format", "font-face-name",
-        "missing-glyph"] {
+    for s in [
+        "plain",
+        "-wrong",
+        "X-widget",
+        "x-w id",
+        "x->",
+        "annotation-xml",
+        "color-profile",
+        "font-face",
+        "font-face-src",
+        "font-face-uri",
+        "font-face-format",
+        "font-face-name",
+        "missing-glyph",
+    ] {
         assert(!given(html.custom_tag(string.from(s))))
     }
     for s in ["onclick", "onload", "style", "data-init", "a=b", "a b", "a\""] {
@@ -3273,21 +3926,36 @@ fn custom_elements_compose_in_the_document_buffer() -> Result[(), ()] {
     let tag = option.unwrap(html.custom_tag("x-panel.2_v"))
     let prop = option.unwrap(html.custom_property("item-label"))
     let mut out: Bytes = list.new()
-    result.unwrap(html.render(mut out, fn(mut h) {
-        html.template(mut h, html.plain, fn(mut child) {
-            for n in 0u64 .. 3 {
-                if n != 1 {
-                    html.custom_element(mut child, tag, fn(mut p) {
-                        html.property(mut p, prop, "\"<&")
-                    }, html.plain, fn(mut child_writer) {
-                        html.text_u64(mut child_writer, n)
-                    })
-                }
-            }
-        })
-    }))
-    assert(out ==
-        b"<template><x-panel.2_v item-label=\"&quot;&lt;&amp;\">0</x-panel.2_v><x-panel.2_v item-label=\"&quot;&lt;&amp;\">2</x-panel.2_v></template>")
+    result.unwrap(html.render(
+        mut out,
+        fn(mut h) {
+            html.template(
+                mut h,
+                html.plain,
+                fn(mut child) {
+                    for n in 0u64 .. 3 {
+                        if n != 1 {
+                            html.custom_element(
+                                mut child,
+                                tag,
+                                fn(mut p) {
+                                    html.property(mut p, prop, "\"<&")
+                                },
+                                html.plain,
+                                fn(mut child_writer) {
+                                    html.text_u64(mut child_writer, n)
+                                },
+                            )
+                        }
+                    }
+                },
+            )
+        },
+    ))
+    assert(
+        out
+            == b"<template><x-panel.2_v item-label=\"&quot;&lt;&amp;\">0</x-panel.2_v><x-panel.2_v item-label=\"&quot;&lt;&amp;\">2</x-panel.2_v></template>",
+    )
     Ok(())
 }
 
@@ -3295,40 +3963,69 @@ fn custom_elements_compose_in_the_document_buffer() -> Result[(), ()] {
 fn document_with_attrs_renders_and_protects_root_element() -> Result[(), ()] {
     // 1. Valid root attributes render on `<html lang="en" ...>` with full HTML attribute escaping.
     let mut with_attrs: Bytes = list.new()
-    result.unwrap(html.document_with_attrs(mut with_attrs, EN, fn(mut a) {
-        html.data(mut a, NONCE, "n\"<>&\n\r")
-        html.data(mut a, THEME, "slate")
-        html.data(mut a, COLOR_SCHEME, "dark & high-contrast")
-        html.class(mut a, "app \"root\" <x>")
-        html.dir(mut a, Rtl)
-    }, "Title & <head>", fn(mut h) {
-        html.meta(mut h, KEY, "v")
-    }, fn(mut b) {
-        html.p_text(mut b, html.plain, "ok")
-    }))
-    assert(with_attrs ==
-        b"<!doctype html><html lang=\"en\" data-nonce=\"n&quot;&lt;&gt;&amp;&#10;&#13;\" data-theme=\"slate\" data-color-scheme=\"dark &amp; high-contrast\" class=\"app &quot;root&quot; &lt;x&gt;\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>Title &amp; &lt;head&gt;</title><meta name=\"ticket\" content=\"v\"></head><body><p>ok</p></body></html>")
+    result.unwrap(html.document_with_attrs(
+        mut with_attrs,
+        EN,
+        fn(mut a) {
+            html.data(mut a, NONCE, "n\"<>&\n\r")
+            html.data(mut a, THEME, "slate")
+            html.data(mut a, COLOR_SCHEME, "dark & high-contrast")
+            html.class(mut a, "app \"root\" <x>")
+            html.dir(mut a, Rtl)
+        },
+        "Title & <head>",
+        fn(mut h) {
+            html.meta(mut h, KEY, "v")
+        },
+        fn(mut b) {
+            html.p_text(mut b, html.plain, "ok")
+        },
+    ))
+    assert(
+        with_attrs
+            == b"<!doctype html><html lang=\"en\" data-nonce=\"n&quot;&lt;&gt;&amp;&#10;&#13;\" data-theme=\"slate\" data-color-scheme=\"dark &amp; high-contrast\" class=\"app &quot;root&quot; &lt;x&gt;\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>Title &amp; &lt;head&gt;</title><meta name=\"ticket\" content=\"v\"></head><body><p>ok</p></body></html>",
+    )
     // 2. Empty `html_attrs` produces byte-identical output to `html.document`.
     let mut plain_doc: Bytes = list.new()
     let mut plain_attrs_doc: Bytes = list.new()
     let mut empty_closure_doc: Bytes = list.new()
     let sheet = option.unwrap(html.asset(b"/app.css"))
-    result.unwrap(html.document(mut plain_doc, EN, "A & B", fn(mut h) {
-        html.link(mut h, Stylesheet, sheet)
-    }, fn(mut b) {
-        html.p_text(mut b, html.plain, "x")
-    }))
-    result.unwrap(html.document_with_attrs(mut plain_attrs_doc, EN, html.plain, "A & B", fn(mut h) {
-        html.link(mut h, Stylesheet, sheet)
-    }, fn(mut b) {
-        html.p_text(mut b, html.plain, "x")
-    }))
-    result.unwrap(html.document_with_attrs(mut empty_closure_doc, EN, fn(mut _a) {}, "A & B", fn(
-        mut h) {
-        html.link(mut h, Stylesheet, sheet)
-    }, fn(mut b) {
-        html.p_text(mut b, html.plain, "x")
-    }))
+    result.unwrap(html.document(
+        mut plain_doc,
+        EN,
+        "A & B",
+        fn(mut h) {
+            html.link(mut h, Stylesheet, sheet)
+        },
+        fn(mut b) {
+            html.p_text(mut b, html.plain, "x")
+        },
+    ))
+    result.unwrap(html.document_with_attrs(
+        mut plain_attrs_doc,
+        EN,
+        html.plain,
+        "A & B",
+        fn(mut h) {
+            html.link(mut h, Stylesheet, sheet)
+        },
+        fn(mut b) {
+            html.p_text(mut b, html.plain, "x")
+        },
+    ))
+    result
+        .unwrap(html.document_with_attrs(
+        mut empty_closure_doc,
+        EN,
+        fn(mut _a) {},
+        "A & B",
+        fn(mut h) {
+            html.link(mut h, Stylesheet, sheet)
+        },
+        fn(mut b) {
+            html.p_text(mut b, html.plain, "x")
+        },
+    ))
     assert(plain_attrs_doc == plain_doc)
     assert(empty_closure_doc == plain_doc)
     // 3. Hostile attribute names are refused by the checked constructors; hostile values
@@ -3341,13 +4038,24 @@ fn document_with_attrs_renders_and_protects_root_element() -> Result[(), ()] {
     }
     let hostile = "\" onload=\"alert(1)\"><script>alert(1)</script>&"
     let mut injected: Bytes = list.new()
-    result.unwrap(html.document_with_attrs(mut injected, EN, fn(mut a) {
-        html.data(mut a, NONCE, hostile)
-        html.class(mut a, hostile)
-    }, "T", html.empty, html.empty))
+    result.unwrap(html.document_with_attrs(
+        mut injected,
+        EN,
+        fn(mut a) {
+            html.data(mut a, NONCE, hostile)
+            html.class(mut a, hostile)
+        },
+        "T",
+        html.empty,
+        html.empty,
+    ))
     let tok = tokenize(injected)
-    assert(tok.shape == string.as_bytes(
-        "<!doctype><html lang\u{1} data-nonce\u{1} class\u{1}><head><meta charset\u{1}><title>T</title></head><body></body></html>"))
+    assert(
+        tok.shape
+            == string.as_bytes(
+                "<!doctype><html lang\u{1} data-nonce\u{1} class\u{1}><head><meta charset\u{1}><title>T</title></head><body></body></html>",
+            ),
+    )
     assert(list.len(tok.slots) == 5)
     assert(tok.slots[0] == b"en")
     assert(tok.slots[1] == string.as_bytes(hostile))
@@ -3358,25 +4066,48 @@ fn document_with_attrs_renders_and_protects_root_element() -> Result[(), ()] {
     // takes deterministic precedence without emitting duplicate `lang` attributes, while
     // `Lang` on inner elements in `<body>` still renders normally.
     let mut dup_lang: Bytes = list.new()
-    result.unwrap(html.document_with_attrs(mut dup_lang, EN, fn(mut a) {
-        html.attr(mut a, Lang, "fr")
-        html.data(mut a, THEME, "light")
-        html.attr(mut a, Lang, "de")
-    }, "T", html.empty, fn(mut b) {
-        html.span_text(mut b, fn(mut a) {
+    result.unwrap(html.document_with_attrs(
+        mut dup_lang,
+        EN,
+        fn(mut a) {
             html.attr(mut a, Lang, "fr")
-        }, "bonjour")
-    }))
-    assert(dup_lang ==
-        b"<!doctype html><html lang=\"en\" data-theme=\"light\"><head><meta charset=\"utf-8\"><title>T</title></head><body><span lang=\"fr\">bonjour</span></body></html>")
+            html.data(mut a, THEME, "light")
+            html.attr(mut a, Lang, "de")
+        },
+        "T",
+        html.empty,
+        fn(mut b) {
+            html.span_text(
+                mut b,
+                fn(mut a) {
+                    html.attr(mut a, Lang, "fr")
+                },
+                "bonjour",
+            )
+        },
+    ))
+    assert(
+        dup_lang
+            == b"<!doctype html><html lang=\"en\" data-theme=\"light\"><head><meta charset=\"utf-8\"><title>T</title></head><body><span lang=\"fr\">bonjour</span></body></html>",
+    )
     // 5. A refused attribute inside `html_attrs` fails cleanly and restores `out` to its entry bytes.
     let mut guarded = dup(string.as_bytes(SEED))
-    let bad_style = html.document_with_attrs(mut guarded, EN, fn(mut a) {
-        html.data(mut a, THEME, "dark")
-        html.style(mut a, fn(mut s) {
-            html.css(mut s, b"background:url(x)")
-        })
-    }, "T", html.empty, html.empty)
+    let bad_style = html.document_with_attrs(
+        mut guarded,
+        EN,
+        fn(mut a) {
+            html.data(mut a, THEME, "dark")
+            html.style(
+                mut a,
+                fn(mut s) {
+                    html.css(mut s, b"background:url(x)")
+                },
+            )
+        },
+        "T",
+        html.empty,
+        html.empty,
+    )
     let Error(Style) = bad_style else {
         fail("expected Style refusal from html_attrs")
     }
@@ -3390,18 +4121,23 @@ fn seo_and_social_metadata_tags() -> Result[(), ()] {
     // with full attribute escaping, while unsafe URLs are rejected by `html.asset` and `html.url`.
     let canon_remote = option.unwrap(html.asset(b"https://example.com/posts/1?a=1&b=2"))
     let canon_local = option.unwrap(html.asset(b"/posts/1"))
-    let canon_dynamic = option.unwrap(
-        html.url(string.from("https://example.com/posts/1?q=a&label=\"x\"")))
+    let canon_dynamic = option
+        .unwrap(html.url(string.from("https://example.com/posts/1?q=a&label=\"x\"")))
     let canon_http = option.unwrap(html.url(string.from("http://example.com/posts/1")))
     let mut links: Bytes = list.new()
-    result.unwrap(html.render(mut links, fn(mut h) {
-        html.link(mut h, Canonical, canon_remote)
-        html.link(mut h, Canonical, canon_local)
-        html.link_canonical(mut h, canon_dynamic)
-        html.link_canonical(mut h, canon_http)
-    }))
-    assert(links ==
-        b"<link rel=\"canonical\" href=\"https://example.com/posts/1?a=1&amp;b=2\"><link rel=\"canonical\" href=\"/posts/1\"><link rel=\"canonical\" href=\"https://example.com/posts/1?q=a&amp;label=&quot;x&quot;\"><link rel=\"canonical\" href=\"http://example.com/posts/1\">")
+    result.unwrap(html.render(
+        mut links,
+        fn(mut h) {
+            html.link(mut h, Canonical, canon_remote)
+            html.link(mut h, Canonical, canon_local)
+            html.link_canonical(mut h, canon_dynamic)
+            html.link_canonical(mut h, canon_http)
+        },
+    ))
+    assert(
+        links
+            == b"<link rel=\"canonical\" href=\"https://example.com/posts/1?a=1&amp;b=2\"><link rel=\"canonical\" href=\"/posts/1\"><link rel=\"canonical\" href=\"https://example.com/posts/1?q=a&amp;label=&quot;x&quot;\"><link rel=\"canonical\" href=\"http://example.com/posts/1\">",
+    )
     assert(!given(html.asset(b"javascript:alert(1)")))
     assert(!given(html.asset(b"data:text/html,<script>alert(1)</script>")))
     assert(!given(html.asset(b"http://example.com/canonical")))
@@ -3410,32 +4146,56 @@ fn seo_and_social_metadata_tags() -> Result[(), ()] {
     assert(!given(html.asset(b"/a b")))
     assert(!given(html.asset(b"/a\nb")))
     assert(!given(html.asset(b"/\\evil.example")))
-    for bad_url in ["javascript:alert(1)", "JaVaScRiPt:alert(1)",
-        "data:text/html,<script>alert(1)</script>", "vbscript:msgbox(1)", "file:///etc/passwd",
-        "http:evil.example", "https:///evil.example", " https://example.com/a",
-        "https://example.com/a\n", "https://example.com\\a", "&#106;avascript:alert(1)"] {
+    for bad_url in [
+        "javascript:alert(1)",
+        "JaVaScRiPt:alert(1)",
+        "data:text/html,<script>alert(1)</script>",
+        "vbscript:msgbox(1)",
+        "file:///etc/passwd",
+        "http:evil.example",
+        "https:///evil.example",
+        " https://example.com/a",
+        "https://example.com/a\n",
+        "https://example.com\\a",
+        "&#106;avascript:alert(1)",
+    ] {
         assert(!given(html.url(string.from(bad_url))))
     }
     // 2. `<meta property="og:...">` and `<meta name="twitter:...">` render cleanly with
     // full HTML attribute escaping of `content`, while existing `html.meta` remains intact.
     let hostile = "\"/><script>alert(1)</script>&\n\r\0"
     let mut head_doc: Bytes = list.new()
-    result.unwrap(html.document(mut head_doc, EN, "Page", fn(mut h) {
-        html.link(mut h, Canonical, canon_remote)
-        html.meta(mut h, KEY, "plain")
-        html.meta_property(mut h, OG_SITE_NAME, "Example")
-        html.meta_property(mut h, OG_TITLE, hostile)
-        html.meta_property(mut h, OG_IMAGE_SECURE_URL,
-            "https://cdn.example.com/og.png?w=1200&h=630")
-        html.meta_name(mut h, TWITTER_CARD, "summary_large_image")
-        html.meta_name(mut h, ARTICLE_PUBLISHED_TIME, hostile)
-    }, html.empty))
-    assert(head_doc ==
-        b"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Page</title><link rel=\"canonical\" href=\"https://example.com/posts/1?a=1&amp;b=2\"><meta name=\"ticket\" content=\"plain\"><meta property=\"og:site_name\" content=\"Example\"><meta property=\"og:title\" content=\"&quot;/&gt;&lt;script&gt;alert(1)&lt;/script&gt;&amp;&#10;&#13;\xef\xbf\xbd\"><meta property=\"og:image:secure_url\" content=\"https://cdn.example.com/og.png?w=1200&amp;h=630\"><meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"article:published_time\" content=\"&quot;/&gt;&lt;script&gt;alert(1)&lt;/script&gt;&amp;&#10;&#13;\xef\xbf\xbd\"></head><body></body></html>")
+    result.unwrap(html.document(
+        mut head_doc,
+        EN,
+        "Page",
+        fn(mut h) {
+            html.link(mut h, Canonical, canon_remote)
+            html.meta(mut h, KEY, "plain")
+            html.meta_property(mut h, OG_SITE_NAME, "Example")
+            html.meta_property(mut h, OG_TITLE, hostile)
+            html.meta_property(
+                mut h,
+                OG_IMAGE_SECURE_URL,
+                "https://cdn.example.com/og.png?w=1200&h=630",
+            )
+            html.meta_name(mut h, TWITTER_CARD, "summary_large_image")
+            html.meta_name(mut h, ARTICLE_PUBLISHED_TIME, hostile)
+        },
+        html.empty,
+    ))
+    assert(
+        head_doc
+            == b"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Page</title><link rel=\"canonical\" href=\"https://example.com/posts/1?a=1&amp;b=2\"><meta name=\"ticket\" content=\"plain\"><meta property=\"og:site_name\" content=\"Example\"><meta property=\"og:title\" content=\"&quot;/&gt;&lt;script&gt;alert(1)&lt;/script&gt;&amp;&#10;&#13;\xef\xbf\xbd\"><meta property=\"og:image:secure_url\" content=\"https://cdn.example.com/og.png?w=1200&amp;h=630\"><meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"article:published_time\" content=\"&quot;/&gt;&lt;script&gt;alert(1)&lt;/script&gt;&amp;&#10;&#13;\xef\xbf\xbd\"></head><body></body></html>",
+    )
     // Verify the full document against the WHATWG HTML tokenizer oracle.
     let tok = tokenize(head_doc)
-    assert(tok.shape == string.as_bytes(
-        "<!doctype><html lang\u{1}><head><meta charset\u{1}><title>T</title><link rel\u{1} href\u{1}><meta name\u{1} content\u{1}><meta property\u{1} content\u{1}><meta property\u{1} content\u{1}><meta property\u{1} content\u{1}><meta name\u{1} content\u{1}><meta name\u{1} content\u{1}></head><body></body></html>"))
+    assert(
+        tok.shape
+            == string.as_bytes(
+                "<!doctype><html lang\u{1}><head><meta charset\u{1}><title>T</title><link rel\u{1} href\u{1}><meta name\u{1} content\u{1}><meta property\u{1} content\u{1}><meta property\u{1} content\u{1}><meta property\u{1} content\u{1}><meta name\u{1} content\u{1}><meta name\u{1} content\u{1}></head><body></body></html>",
+            ),
+    )
     assert(list.len(tok.slots) == 17)
     assert(tok.slots[3] == b"canonical")
     assert(tok.slots[4] == b"https://example.com/posts/1?a=1&b=2")
@@ -3453,17 +4213,52 @@ fn seo_and_social_metadata_tags() -> Result[(), ()] {
     assert(tok.slots[16] == decoded(hostile))
     // 3. Valid single-segment, multi-segment, and boundary-length metadata keys are accepted;
     // malformed keys are rejected cleanly; `html.name` still rejects colons everywhere.
-    for good_key in ["a", "description", "theme-color", "DC.date.modified", "og:title",
-        "og:site_name", "og:image:secure_url", "twitter:card", "twitter:app:url:googleplay",
+    for good_key in [
+        "a",
+        "description",
+        "theme-color",
+        "DC.date.modified",
+        "og:title",
+        "og:site_name",
+        "og:image:secure_url",
+        "twitter:card",
+        "twitter:app:url:googleplay",
         "article:published_time",
-        "og:a123456789b123456789c123456789d123456789e123456789f123456789a"] {
+        "og:a123456789b123456789c123456789d123456789e123456789f123456789a",
+    ] {
         assert(given(html.meta_key(good_key)))
     }
-    for bad_key in ["", ":", "::", ":og:title", "og:title:", "og::title", "og:a::b", "og:1card",
-        "og:-card", "og:.card", "1og:title", "-og:title", ".og:title", "og:title<x", "og:title>x",
-        "og:title\"x", "og:title'x", "og:title=x", "og:title&x", "og:title x", " og:title",
-        "og:title ", "og:title\t", "og:title\n", "og:title\r", "og:title\0", "og:title\u{1}",
-        "og:title\u{7f}", "og:a123456789b123456789c123456789d123456789e123456789f123456789ab"] {
+    for bad_key in [
+        "",
+        ":",
+        "::",
+        ":og:title",
+        "og:title:",
+        "og::title",
+        "og:a::b",
+        "og:1card",
+        "og:-card",
+        "og:.card",
+        "1og:title",
+        "-og:title",
+        ".og:title",
+        "og:title<x",
+        "og:title>x",
+        "og:title\"x",
+        "og:title'x",
+        "og:title=x",
+        "og:title&x",
+        "og:title x",
+        " og:title",
+        "og:title ",
+        "og:title\t",
+        "og:title\n",
+        "og:title\r",
+        "og:title\0",
+        "og:title\u{1}",
+        "og:title\u{7f}",
+        "og:a123456789b123456789c123456789d123456789e123456789f123456789ab",
+    ] {
         assert(!given(html.meta_key(bad_key)))
     }
     for colon_name in ["og:title", "twitter:card", "article:published_time", "en:US", "a:b", ":"] {
@@ -3479,22 +4274,43 @@ fn label_for_and_json_ld_script() -> Result[(), ()] {
     let anchor = option.unwrap(html.id(string.from("email-field")))
     let hostile_for = "email\" onclick=\"alert(1)\"><&'\n\r\0"
     let mut labels: Bytes = list.new()
-    result.unwrap(html.render(mut labels, fn(mut h) {
-        html.label_text(mut h, fn(mut a) {
-            html.attr(mut a, For, "email-input")
-        }, "Email")
-        html.label_text(mut h, fn(mut a) {
-            html.attr(mut a, For, hostile_for)
-        }, "Hostile")
-        html.label_text(mut h, fn(mut a) {
-            html.idref(mut a, For, anchor)
-        }, "Typed")
-    }))
-    assert(labels ==
-        b"<label for=\"email-input\">Email</label><label for=\"email&quot; onclick=&quot;alert(1)&quot;&gt;&lt;&amp;'&#10;&#13;\xef\xbf\xbd\">Hostile</label><label for=\"email-field\">Typed</label>")
+    result.unwrap(html.render(
+        mut labels,
+        fn(mut h) {
+            html.label_text(
+                mut h,
+                fn(mut a) {
+                    html.attr(mut a, For, "email-input")
+                },
+                "Email",
+            )
+            html.label_text(
+                mut h,
+                fn(mut a) {
+                    html.attr(mut a, For, hostile_for)
+                },
+                "Hostile",
+            )
+            html.label_text(
+                mut h,
+                fn(mut a) {
+                    html.idref(mut a, For, anchor)
+                },
+                "Typed",
+            )
+        },
+    ))
+    assert(
+        labels
+            == b"<label for=\"email-input\">Email</label><label for=\"email&quot; onclick=&quot;alert(1)&quot;&gt;&lt;&amp;'&#10;&#13;\xef\xbf\xbd\">Hostile</label><label for=\"email-field\">Typed</label>",
+    )
     let label_tok = tokenize(labels)
-    assert(label_tok.shape == string.as_bytes(
-        "<label for\u{1}>T</label><label for\u{1}>T</label><label for\u{1}>T</label>"))
+    assert(
+        label_tok.shape
+            == string.as_bytes(
+                "<label for\u{1}>T</label><label for\u{1}>T</label><label for\u{1}>T</label>",
+            ),
+    )
     assert(list.len(label_tok.slots) == 6)
     assert(label_tok.slots[0] == b"email-input")
     assert(label_tok.slots[2] == decoded(hostile_for))
@@ -3506,14 +4322,26 @@ fn label_for_and_json_ld_script() -> Result[(), ()] {
         "</script><img src=x onerror=1> </ScRiPt > <!-- --> & \u{2028}\u{2029} em—dash € é"
     let ld = encode_json_ld_payload(breakout, false)
     let mut script_out: Bytes = list.new()
-    result.unwrap(html.document(mut script_out, EN, "Article", fn(mut h) {
-        html.script_json_ld(mut h, ld)
-    }, html.empty))
-    assert(script_out ==
-        b"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Article</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"name\":\"\\u003c/script\\u003e\\u003cimg src=x onerror=1\\u003e \\u003c/ScRiPt \\u003e \\u003c!-- --\\u003e \\u0026 \\u2028\\u2029 em\xe2\x80\x94dash \xe2\x82\xac \xc3\xa9\"}</script></head><body></body></html>")
+    result.unwrap(html.document(
+        mut script_out,
+        EN,
+        "Article",
+        fn(mut h) {
+            html.script_json_ld(mut h, ld)
+        },
+        html.empty,
+    ))
+    assert(
+        script_out
+            == b"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Article</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"name\":\"\\u003c/script\\u003e\\u003cimg src=x onerror=1\\u003e \\u003c/ScRiPt \\u003e \\u003c!-- --\\u003e \\u0026 \\u2028\\u2029 em\xe2\x80\x94dash \xe2\x82\xac \xc3\xa9\"}</script></head><body></body></html>",
+    )
     let script_tok = tokenize(script_out)
-    assert(script_tok.shape == string.as_bytes(
-        "<!doctype><html lang\u{1}><head><meta charset\u{1}><title>T</title><script type\u{1}>T</script></head><body></body></html>"))
+    assert(
+        script_tok.shape
+            == string.as_bytes(
+                "<!doctype><html lang\u{1}><head><meta charset\u{1}><title>T</title><script type\u{1}>T</script></head><body></body></html>",
+            ),
+    )
     assert(list.len(script_tok.slots) == 5)
     assert(script_tok.slots[3] == b"application/ld+json")
     assert(result.unwrap(decode_json_ld_name(script_tok.slots[4])) == breakout)
@@ -3521,26 +4349,47 @@ fn label_for_and_json_ld_script() -> Result[(), ()] {
     // and remain valid JSON decoding back to the same value.
     let pretty_ld = "{\r\n  \"@context\": \"https://schema.org\",\n  \"name\": \"A </script> B\"\n}"
     let mut pretty_out: Bytes = list.new()
-    result.unwrap(html.render(mut pretty_out, fn(mut h) {
-        html.script_json_ld(mut h, pretty_ld)
-    }))
+    result.unwrap(html.render(
+        mut pretty_out,
+        fn(mut h) {
+            html.script_json_ld(mut h, pretty_ld)
+        },
+    ))
     assert(!has(pretty_out, b'\n') && !has(pretty_out, b'\r'))
     let pretty_tok = tokenize(pretty_out)
     assert(pretty_tok.shape == string.as_bytes("<script type\u{1}>T</script>"))
     assert(result.unwrap(decode_json_ld_name(pretty_tok.slots[1])) == "A </script> B")
     let mut array_out: Bytes = list.new()
-    result.unwrap(html.render(mut array_out, fn(mut h) {
-        html.script_json_ld(mut h, "[{\"@type\":\"Thing\",\"name\":\"<x>\"}]")
-    }))
-    assert(array_out ==
-        b"<script type=\"application/ld+json\">[{\"@type\":\"Thing\",\"name\":\"\\u003cx\\u003e\"}]</script>")
+    result.unwrap(html.render(
+        mut array_out,
+        fn(mut h) {
+            html.script_json_ld(mut h, "[{\"@type\":\"Thing\",\"name\":\"<x>\"}]")
+        },
+    ))
+    assert(
+        array_out
+            == b"<script type=\"application/ld+json\">[{\"@type\":\"Thing\",\"name\":\"\\u003cx\\u003e\"}]</script>",
+    )
     // 4. Invalid JSON is refused with `Error(Script)` and restores `out` to its entry bytes.
     let mut bad = string.new()
-    for bad_json in ["", "   ", "{broken", "</script><img src=x onerror=1>",
-        "{\"a\":\"raw\nnewline\"}", "{\"a\":\"raw\0nul\"}", "{} trailing", "1e999"] {
-        refused(mut bad, bad_json, Script, fn(mut h) {
-            html.script_json_ld(mut h, bad_json)
-        })
+    for bad_json in [
+        "",
+        "   ",
+        "{broken",
+        "</script><img src=x onerror=1>",
+        "{\"a\":\"raw\nnewline\"}",
+        "{\"a\":\"raw\0nul\"}",
+        "{} trailing",
+        "1e999",
+    ] {
+        refused(
+            mut bad,
+            bad_json,
+            Script,
+            fn(mut h) {
+                html.script_json_ld(mut h, bad_json)
+            },
+        )
     }
     if bad != "" {
         fail(take bad)

@@ -1,3 +1,9 @@
+//! Typed inline SVG elements, paths, and attributes for `html.Writer`.
+//!
+//! Provides typed SVG geometry, paint, stroke, marker, and path builders
+//! (`Num`, `Paint`, `Path`, `FillRule`, `Linecap`, `Linejoin`) that emit
+//! directly into the parent HTML writer.
+
 // Inline SVG, written into the same `html.Writer` as HTML.
 //
 // A parser decides what is SVG by position, not by name. WHATWG HTML 13.2.6.4.7 ("in
@@ -597,8 +603,16 @@ pub fn quad_to(mut data: Path, x1: f64, y1: f64, x: f64, y: f64) {
 
 /// `A rx ry rotation large sweep x y`: an elliptical arc. `large` takes the arc longer
 /// than half the ellipse, `sweep` the one drawn at increasing angles.
-pub fn arc_to(mut data: Path, rx: f64, ry: f64, rotation: f64, large: bool, sweep: bool, x: f64,
-    y: f64) {
+pub fn arc_to(
+    mut data: Path,
+    rx: f64,
+    ry: f64,
+    rotation: f64,
+    large: bool,
+    sweep: bool,
+    x: f64,
+    y: f64,
+) {
     list.push(mut data.out, b'A')
     real(mut data.out, rx)
     spaced(mut data.out, ry)
@@ -694,136 +708,202 @@ pub fn matrix(mut into: Transform, m: Inline[f64, 6]) {
 // ---------------------------------------------------------------------------------------
 // Elements
 /// `<svg>`: the SVG root, and a nested viewport inside one.
-pub fn svg(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn svg(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "svg", attrs, children)
 }
 
 /// `<g>`.
-pub fn g(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn g(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "g", attrs, children)
 }
 
 /// `<defs>`.
-pub fn defs(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn defs(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "defs", attrs, children)
 }
 
 /// `<symbol>`.
-pub fn symbol(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn symbol(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "symbol", attrs, children)
 }
 
 /// `<use>`. Name its target with `href_id`, or with `html.href` and an `html.SafeUrl`.
-pub fn use(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn use(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "use", attrs, children)
 }
 
 /// `<marker>`.
-pub fn marker(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn marker(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "marker", attrs, children)
 }
 
 /// `<clipPath>`.
-pub fn clip_path(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn clip_path(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "clipPath", attrs, children)
 }
 
 /// `<linearGradient>`.
-pub fn linear_gradient(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn linear_gradient(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "linearGradient", attrs, children)
 }
 
 /// `<radialGradient>`.
-pub fn radial_gradient(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn radial_gradient(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "radialGradient", attrs, children)
 }
 
 /// `<stop>`.
-pub fn stop(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn stop(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "stop", attrs, children)
 }
 
 /// `<path>`.
-pub fn path(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn path(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "path", attrs, children)
 }
 
 /// `<line>`.
-pub fn line(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn line(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "line", attrs, children)
 }
 
 /// `<polyline>`.
-pub fn polyline(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn polyline(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "polyline", attrs, children)
 }
 
 /// `<polygon>`.
-pub fn polygon(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn polygon(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "polygon", attrs, children)
 }
 
 /// `<rect>`.
-pub fn rect(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn rect(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "rect", attrs, children)
 }
 
 /// `<circle>`.
-pub fn circle(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn circle(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "circle", attrs, children)
 }
 
 /// `<ellipse>`.
-pub fn ellipse(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn ellipse(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "ellipse", attrs, children)
 }
 
 /// `<text>`. Its content is `html.text` and `tspan`.
-pub fn text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn text(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "text", attrs, children)
 }
 
 /// `<tspan>`.
-pub fn tspan(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn tspan(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "tspan", attrs, children)
 }
 
 /// `<title>` inside `svg`: the name of its parent, which a browser shows as a tooltip.
 /// Its content is HTML (13.2.6, an HTML integration point).
-pub fn title(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn title(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "title", attrs, children)
 }
 
 /// `<desc>`. Its content is HTML, as in `title`.
-pub fn desc(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn desc(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "desc", attrs, children)
 }
 
 /// `<foreignObject>`. Its content is HTML, as in `title`: write it with `html.div` and
 /// the other HTML elements.
-pub fn foreign_object(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), children: scoped fn(
-    mut html.Writer)) {
+pub fn foreign_object(
+    mut h: html.Writer,
+    attrs: scoped fn(mut html.Attrs),
+    children: scoped fn(mut html.Writer),
+) {
     html.element(mut h, "foreignObject", attrs, children)
 }
 

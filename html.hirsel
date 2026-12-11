@@ -1,3 +1,9 @@
+//! Scoped HTML builder with context-aware escaping chosen by type.
+//!
+//! Renders HTML documents and fragments (`document`, `document_with_attrs`,
+//! `render`, `markup`, `splice`) into a `Writer` with validated element/attribute
+//! names (`Name`, `MetaKey`, `Id`, `Attrs`) and automatic text and attribute escaping.
+
 /// Why a render appended nothing.
 /// `Expression`: a JavaScript expression's literal text left a string open, used a backtick
 /// or a `/` outside a string, or put a hole where the string state is unknown.
@@ -89,8 +95,16 @@ fn escape(mut out: Bytes, raw: Bytes, quoted: bool) {
     let mut from: u64 = 0
     for k in 0u64 .. n {
         let c = raw[k]
-        if c <= b'>' && (c == b'&' || c == b'<' || c == b'>' || c == b'\n' || c == b'\r' || c ==
-            0u8 || (quoted && c == b'"')) {
+        if c <= b'>'
+            && (
+                c == b'&'
+                    || c == b'<'
+                    || c == b'>'
+                    || c == b'\n'
+                    || c == b'\r'
+                    || c == 0u8
+                    || (quoted && c == b'"')
+            ) {
             list.append(mut out, list.slice(raw, from, k))
             reference(mut out, c)
             from = k + 1
@@ -221,8 +235,11 @@ fn id_text(raw: Bytes) -> bool {
     for k in 0u64 .. n {
         let c = raw[k]
         let letter = int.is_ascii_alpha(c)
-        if !letter && (k == 0 || !(int.is_ascii_digit(c) || c == b'_' || c == b'.' || c == b':' ||
-            c == b'-')) {
+        if !letter
+            && (
+                k == 0
+                    || !(int.is_ascii_digit(c) || c == b'_' || c == b'.' || c == b':' || c == b'-')
+            ) {
             return false
         }
     }
@@ -281,9 +298,14 @@ pub fn render(mut out: Bytes, body: scoped fn(mut Writer)) -> Result[(), Error] 
 /// The `lang` parameter is written first and takes precedence: any `Lang` attribute written in
 /// `html_attrs` is ignored so duplicate `lang` attributes are never emitted. Fails and
 /// allocates as `render`.
-pub fn document_with_attrs(mut out: Bytes, lang: Name, html_attrs: scoped fn(mut Attrs),
-    heading: String, head: scoped fn(mut Writer), body: scoped fn(mut Writer)) -> Result[(),
-    Error] {
+pub fn document_with_attrs(
+    mut out: Bytes,
+    lang: Name,
+    html_attrs: scoped fn(mut Attrs),
+    heading: String,
+    head: scoped fn(mut Writer),
+    body: scoped fn(mut Writer),
+) -> Result[(), Error] {
     let entry = list.len(out)
     let mut h = begin(mut out)
     list.append(mut h.sink.out, b"<!doctype html><html lang=\"")
@@ -304,8 +326,13 @@ pub fn document_with_attrs(mut out: Bytes, lang: Name, html_attrs: scoped fn(mut
 
 /// Appends a whole document: the doctype, `<html lang>`, a `<head>` that starts with the
 /// UTF-8 charset and the escaped title, and a `<body>`. Fails and allocates as `render`.
-pub fn document(mut out: Bytes, lang: Name, heading: String, head: scoped fn(mut Writer),
-    body: scoped fn(mut Writer)) -> Result[(), Error] {
+pub fn document(
+    mut out: Bytes,
+    lang: Name,
+    heading: String,
+    head: scoped fn(mut Writer),
+    body: scoped fn(mut Writer),
+) -> Result[(), Error] {
     document_with_attrs(mut out, lang, plain, heading, head, body)
 }
 
@@ -369,8 +396,12 @@ fn end_tag(mut h: Writer, tag: String) {
     list.push(mut h.sink.out, b'>')
 }
 
-pkg fn element(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), children: scoped fn(
-    mut Writer)) {
+pkg fn element(
+    mut h: Writer,
+    tag: String,
+    attrs: scoped fn(mut Attrs),
+    children: scoped fn(mut Writer),
+) {
     start_tag(mut h, tag, attrs)
     children(mut h)
     end_tag(mut h, tag)
@@ -473,8 +504,10 @@ pub fn script_json_ld(mut h: Writer, body: String) {
             list.append(mut h.sink.out, b"\\u0026")
         } else if c == b'\n' || c == b'\r' {
             list.push(mut h.sink.out, b' ')
-        } else if c == 0xe2u8 && k + 2 < n && raw[k + 1] == 0x80u8 && (raw[k + 2] == 0xa8u8 ||
-            raw[k + 2] == 0xa9u8) {
+        } else if c == 0xe2u8
+            && k + 2 < n
+            && raw[k + 1] == 0x80u8
+            && (raw[k + 2] == 0xa8u8 || raw[k + 2] == 0xa9u8) {
             if raw[k + 2] == 0xa8u8 {
                 list.append(mut h.sink.out, b"\\u2028")
             } else {

@@ -60,11 +60,22 @@ fn js_body(mut out: Bytes, raw: Bytes) {
     let mut k: u64 = 0
     while k < n {
         let c = raw[k]
-        if c < 0x20u8 || c == 0x7fu8 || c == b'\\' || c == b'\'' || c == b'"' || c == b'`' || c ==
-            b'&' || c == b'<' || c == b'>' || c == b'$' || c == b'@' {
+        if c < 0x20u8
+            || c == 0x7fu8
+            || c == b'\\'
+            || c == b'\''
+            || c == b'"'
+            || c == b'`'
+            || c == b'&'
+            || c == b'<'
+            || c == b'>'
+            || c == b'$'
+            || c == b'@' {
             hex4(mut out, c)
-        } else if c == 0xe2u8 && k + 2 < n && raw[k + 1] == 0x80u8 && (raw[k + 2] == 0xa8u8 ||
-            raw[k + 2] == 0xa9u8) {
+        } else if c == 0xe2u8
+            && k + 2 < n
+            && raw[k + 1] == 0x80u8
+            && (raw[k + 2] == 0xa8u8 || raw[k + 2] == 0xa9u8) {
             if raw[k + 2] == 0xa8u8 {
                 list.append(mut out, b"\\u2028")
             } else {
