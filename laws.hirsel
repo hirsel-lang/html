@@ -162,7 +162,7 @@ fn has(src: Bytes, c: u8) -> bool {
 
 fn note(ctx: u64, why: String) -> String {
     let mut out = string.from("context ")
-    string.push_u64(mut out, ctx)
+    string.push(mut out, "\(ctx)")
     string.push(mut out, ": ")
     string.push(mut out, why)
     out
@@ -1272,7 +1272,7 @@ fn drive(law: fn(String) -> Result[(), String]) -> Result[(), ()] {
     for k in 0u64 .. CORPUS {
         if let Error(why) = law(corpus(k)) {
             let mut report = string.from("corpus ")
-            string.push_u64(mut report, k)
+            string.push(mut report, "\(k)")
             string.push(mut report, ", ")
             string.push(mut report, why)
             fail(take report)
@@ -3393,14 +3393,14 @@ fn l3_urls_keep_scheme_and_origin() -> Result[(), ()] {
     for k in 0u64 .. 42 {
         if let Some(_) = html.url(owned(hostile_url(k))) {
             let mut report = string.from("accepted hostile URL ")
-            string.push_u64(mut report, k)
+            string.push(mut report, "\(k)")
             fail(take report)
         }
     }
     for k in 0u64 .. 12 {
         let Some(_) = html.url(owned(honest_url(k))) else {
             let mut report = string.from("refused honest URL ")
-            string.push_u64(mut report, k)
+            string.push(mut report, "\(k)")
             fail(take report)
         }
         if let Error(why) = url_law(honest_url(k)) {
