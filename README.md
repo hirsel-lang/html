@@ -240,7 +240,7 @@ and numbers, and is refused when it holds `url(`, `@import`, `expression(`, `<` 
 
 ## Laws
 
-`hirsel test .` runs ten laws in `laws.hirsel`. Their oracles are written in the law file
+`hirsel test .` runs eleven laws in `laws.hirsel`. Their oracles are written in the law file
 from the specifications, not taken from the library.
 
 1. A payload in any context changes no tag and no attribute name, and decodes to itself.
@@ -258,9 +258,14 @@ from the specifications, not taken from the library.
    namespaces with the same attributes and values, and every name is already in the case
    the parser gives it. The oracle is the same tokenizer and tree builder; the expected
    names and numbers are written out in the law.
+7. A `p` written in `desc`, `title` or `foreign_object` stays their HTML child, and one
+   written directly in `svg` ends the drawing and follows it. The expected trees are the
+   web-platform-tests ones (`8d459fbd`, `html/syntax/parsing/resources/tests10.dat` and
+   `foreign-fragment.dat`), which also check the tokenizer oracle on their own inputs.
 
 Laws 1 to 4 run over an injection corpus and over seeded random payloads.
 
 ## License
 
-MIT.
+MIT. Law 7 quotes web-platform-tests cases under the 3-clause BSD license in
+[NOTICES.md](NOTICES.md).

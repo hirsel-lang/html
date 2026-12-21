@@ -3904,6 +3904,143 @@ fn l6_svg_trees_read_back() -> Result[(), ()] {
     std.prop.check(config, std.prop.list_of(std.prop.u64_in(0, 1000000), 24, 24), tree_law)
 }
 
+// The tree a builder fragment parses to, in `tokenize`'s shape, against the shape of a
+// WPT expected tree.
+fn wpt_tree(case: String, body: scoped fn(mut html.Writer), want: String) -> Result[(), String] {
+    let mut out: Bytes = list.new()
+    let Ok(()) = html.render(mut out, body) else {
+        return Error("\(case): refused")
+    }
+    if tokenize(out).shape != string.as_bytes(want) {
+        return Error("\(case): the parsed tree differs from WPT")
+    }
+    Ok(())
+}
+
+/// L7. The trees of WPT 8d459fbd html/syntax/parsing/resources/tests10.dat and
+/// foreign-fragment.dat. A `p` written in `desc`, `title` or `foreignObject` stays their
+/// HTML child (tests10 #34, #35, #31); written in `svg` or after an SVG `g`, it ends the
+/// drawing and follows it (foreign-fragment #57, tests10 #3). The raw WPT inputs first
+/// check the oracle itself.
+@test
+fn l7_wpt_svg_p_breakout_and_integration_points() -> Result[(), String] {
+    for (
+        data,
+        tree,
+    ) in [
+        ("<p><svg><desc><p>", "<p><\u{2}svg><\u{2}desc><p>"),
+        ("<p><svg><title><p>", "<p><\u{2}svg><\u{2}title><p>"),
+        ("<svg><p>", "<\u{2}svg></\u{2}svg><p>"),
+    ] {
+        if tokenize(string.as_bytes(data)).shape != string.as_bytes(tree) {
+            return Error("\(data): the oracle differs from WPT")
+        }
+    }
+    wpt_tree(
+        "desc",
+        fn(mut h) {
+            html.svg.svg(
+                mut h,
+                html.plain,
+                fn(mut s) {
+                    html.svg.desc(
+                        mut s,
+                        html.plain,
+                        fn(mut d) {
+                            html.p_text(mut d, html.plain, "x")
+                        },
+                    )
+                },
+            )
+        },
+        "<\u{2}svg><\u{2}desc><p>T</p></\u{2}desc></\u{2}svg>",
+    )?
+    wpt_tree(
+        "title",
+        fn(mut h) {
+            html.svg.svg(
+                mut h,
+                html.plain,
+                fn(mut s) {
+                    html.svg.title(
+                        mut s,
+                        html.plain,
+                        fn(mut d) {
+                            html.p_text(mut d, html.plain, "x")
+                        },
+                    )
+                },
+            )
+        },
+        "<\u{2}svg><\u{2}title><p>T</p></\u{2}title></\u{2}svg>",
+    )?
+    wpt_tree(
+        "foreignObject",
+        fn(mut h) {
+            html.svg.svg(
+                mut h,
+                html.plain,
+                fn(mut s) {
+                    html.svg.path(
+                        mut s,
+                        html.plain,
+                        fn(mut p) {
+                            html.svg.foreign_object(
+                                mut p,
+                                html.plain,
+                                fn(mut d) {
+                                    html.p_text(mut d, html.plain, "x")
+                                },
+                            )
+                        },
+                    )
+                },
+            )
+        },
+        "<\u{2}svg><\u{2}path><\u{2}foreignObject><p>T</p></\u{2}foreignObject></\u{2}path></\u{2}svg>",
+    )?
+    wpt_tree(
+        "p in svg",
+        fn(mut h) {
+            html.svg.svg(
+                mut h,
+                html.plain,
+                fn(mut s) {
+                    html.p_text(mut s, html.plain, "x")
+                },
+            )
+        },
+        "<\u{2}svg></\u{2}svg><p>T</p></svg>",
+    )?
+    wpt_tree(
+        "p after g",
+        fn(mut h) {
+            html.svg.svg(
+                mut h,
+                html.plain,
+                fn(mut s) {
+                    html.svg.g(
+                        mut s,
+                        html.plain,
+                        fn(mut g) {
+                            html.text(mut g, "foo")
+                        },
+                    )
+                    html.svg.g(
+                        mut s,
+                        html.plain,
+                        fn(mut g) {
+                            html.text(mut g, "bar")
+                        },
+                    )
+                    html.p_text(mut s, html.plain, "baz")
+                },
+            )
+        },
+        "<\u{2}svg><\u{2}g>T</\u{2}g><\u{2}g>T</\u{2}g></\u{2}svg><p>T</p></svg>",
+    )
+}
+
 @test
 fn custom_elements_compose_in_the_document_buffer() -> Result[(), ()] {
     for s in [
