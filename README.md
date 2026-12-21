@@ -240,7 +240,7 @@ and numbers, and is refused when it holds `url(`, `@import`, `expression(`, `<` 
 
 ## Laws
 
-`hirsel test .` runs eleven laws in `laws.hirsel`. Their oracles are written in the law file
+`hirsel test . --all` runs eleven laws in `laws.hirsel`. Their oracles are written in the law file
 from the specifications, not taken from the library.
 
 1. A payload in any context changes no tag and no attribute name, and decodes to itself.
