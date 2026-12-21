@@ -3693,6 +3693,38 @@ fn l5_escaping_table() -> Result[(), ()] {
     )
     refused(
         mut bad,
+        "style comment",
+        Script,
+        fn(mut h) {
+            html.style_block(mut h, b"p{}<!--")
+        },
+    )
+    let texts: List[
+        FrozenBytes,
+    ] = [b"@IMPORT 'x'", b"width:Expression(1)", b"color:red;}</style>", b"background:uRl("]
+    for lit in texts {
+        refused(
+            mut bad,
+            "style text",
+            Style,
+            fn(mut h) {
+                html.div(
+                    mut h,
+                    fn(mut a) {
+                        html.style(
+                            mut a,
+                            fn(mut s) {
+                                html.css(mut s, lit)
+                            },
+                        )
+                    },
+                    html.empty,
+                )
+            },
+        )
+    }
+    refused(
+        mut bad,
         "style url",
         Style,
         fn(mut h) {
@@ -3854,6 +3886,24 @@ fn l5_escaping_table() -> Result[(), ()] {
         || !given(html.id(string.from("row-7:a.b_c"))) {
         string.push(mut bad, "\nhtml.id admits the wrong set")
     }
+    let mut row = option.unwrap(html.id(string.from("row-7")))
+    let kept = !html.id_set(mut row, "a b") && !html.id_set(mut row, "")
+    let mut rows: Bytes = list.new()
+    result.unwrap(html.render(
+        mut rows,
+        fn(mut h) {
+            html.div(
+                mut h,
+                fn(mut a) {
+                    html.set_id(mut a, row)
+                },
+                html.empty,
+            )
+        },
+    ))
+    if !kept || rows != b"<div id=\"row-7\"></div>" {
+        string.push(mut bad, "\na refused html.id_set changes the id")
+    }
     if given(html.asset(b"//evil.example/x.js"))
         || given(html.asset(b"http://example.com/x.js"))
         || given(html.asset(b"javascript:alert(1)"))
@@ -3863,6 +3913,12 @@ fn l5_escaping_table() -> Result[(), ()] {
         || given(html.asset(b"/\\evil.example/x.js"))
         || given(html.asset(b"/a\n.js"))
         || given(html.asset(b""))
+        || given(html.asset(b"https://@evil.example/x.js"))
+        || given(html.asset(b"https://cdn.example@evil.example/x.js"))
+        || given(html.asset(b"https://cdn.example:443@evil.example"))
+        || !given(html.asset(b"https://cdn.example/@scope/x.js"))
+        || !given(html.asset(b"https://cdn.example?by=a@b"))
+        || !given(html.asset(b"https://cdn.example#a@b"))
         || !given(html.asset(b"/app.js")) {
         string.push(mut bad, "\nhtml.asset admits the wrong set")
     }

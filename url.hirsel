@@ -117,6 +117,19 @@ pub fn url(take v: String) -> Option[SafeUrl] {
     }
 }
 
+// `https://cdn.example@evil.example/x.js` loads from evil.example.
+fn userinfo(raw: Bytes, at: u64) -> bool {
+    for c in list.slice(raw, at, list.len(raw)) {
+        if ends_part(c) {
+            return false
+        }
+        if c == b'@' {
+            return true
+        }
+    }
+    false
+}
+
 fn asset_url(raw: Bytes) -> bool {
     let n = list.len(raw)
     if n == 0 || !string.is_utf8(raw) || !url_bytes(raw) {
@@ -128,13 +141,13 @@ fn asset_url(raw: Bytes) -> bool {
         }
     }
     let local = raw[0] == b'/' && (n == 1 || raw[1] != b'/')
-    let remote = spells(raw, 0, b"https:") && authority(raw, 6) && raw[8] != b'@'
+    let remote = spells(raw, 0, b"https:") && authority(raw, 6) && !userinfo(raw, 8)
     local || remote
 }
 
 /// Checks a resource URL. None: not UTF-8, a control character, a space, a backslash, or
-/// neither `/path` (not `//`) nor `https://host`. Pass a `b"..."` literal or a constant:
-/// a resource URL chosen by a value is script chosen by a value.
+/// neither `/path` (not `//`) nor `https://host` without a user name. Pass a `b"..."` literal
+/// or a constant: a resource URL chosen by a value is script chosen by a value.
 pub fn asset(take v: FrozenBytes) -> Option[ResourceUrl] {
     if asset_url(bytebuf.as_bytes(v)) {
         Some(ResourceUrl(raw: take v))
