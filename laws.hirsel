@@ -2886,7 +2886,11 @@ fn inside(mut c: html.Writer, code: List[u64], node: u64, depth: u64, kind: u64)
 fn grow(mut h: html.Writer, code: List[u64], node: u64, depth: u64) {
     let kind = pick(code, node, 0) % KINDS
     let n = pick(code, node, 1)
-    let make = match kind {
+    let make: fn(
+        mut html.Writer,
+        scoped fn(mut html.Attrs),
+        scoped fn(mut html.Writer),
+    ) = match kind {
         0 => html.svg.g,
         1 => html.svg.rect,
         2 => html.svg.circle,
