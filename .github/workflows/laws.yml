@@ -18,10 +18,18 @@ concurrency:
 
 jobs:
   laws:
-    uses: hirsel-lang/.github/.github/workflows/package-laws.yml@bf44d0a19ff846c0a2dfbd813923d78e57371560
+    uses: hirsel-lang/.github/.github/workflows/package-laws.yml@de81aaf202f6e4f8bf4fd2fd3b3295b92bf8b273
     with:
       required: |
         hirsel.ai/html@2/laws/l1_payloads_change_no_token
         hirsel.ai/html@2/laws/l5_escaping_table
         hirsel.ai/html@2/laws/l7_wpt_svg_p_breakout_and_integration_points
+        hirsel.ai/html@2/laws/custom_elements_compose_in_the_document_buffer
+        hirsel.ai/html@2/laws/document_with_attrs_renders_and_protects_root_element
+        hirsel.ai/html@2/laws/l2_values_stay_in_their_literal
+        hirsel.ai/html@2/laws/l3_urls_keep_scheme_and_origin
+        hirsel.ai/html@2/laws/l4_output_holds_no_line_break
+        hirsel.ai/html@2/laws/l6_svg_trees_read_back
+        hirsel.ai/html@2/laws/label_for_and_json_ld_script
+        hirsel.ai/html@2/laws/seo_and_social_metadata_tags
       floors: '{".": 11}'
