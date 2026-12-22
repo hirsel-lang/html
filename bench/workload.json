@@ -1,0 +1,175 @@
+{
+  "schema": "hirsel.perf.workload/1",
+  "id": "html",
+  "title": "Building pages against gomponents 1.1.0",
+  "requires": [
+    {
+      "name": "Go 1.27",
+      "argv": [
+        "go",
+        "version"
+      ],
+      "expect": "go1.27"
+    },
+    {
+      "name": "taskset",
+      "argv": [
+        "taskset",
+        "--version"
+      ],
+      "expect": "taskset"
+    }
+  ],
+  "setup": [
+    [
+      "mkdir",
+      "{setup}/source"
+    ],
+    [
+      "cp",
+      "-r",
+      "{workload}/hirsel",
+      "{workload}/go",
+      "{setup}/source/"
+    ],
+    [
+      "bash",
+      "-c",
+      "cd \"$1\" && exec \"$2\" fetch . --locked",
+      "fetch",
+      "{setup}/source/hirsel",
+      "{toolchain}/hirsel"
+    ],
+    [
+      "bash",
+      "-c",
+      "cd \"$1\" && exec \"$2\" build . --frozen --release --grant Stdout --grant Clock --grant Args -o \"$3\"",
+      "build",
+      "{setup}/source/hirsel",
+      "{toolchain}/hirsel",
+      "{setup}/bench-hirsel"
+    ],
+    [
+      "bash",
+      "-c",
+      "cd \"$1\" && CGO_ENABLED=0 exec go build -p 2 -trimpath -o \"$2\" .",
+      "build",
+      "{setup}/source/go",
+      "{setup}/bench-go"
+    ]
+  ],
+  "rows": [
+    {
+      "id": "html-table",
+      "samples": 7,
+      "warmup": 1,
+      "timeout_s": 120,
+      "engines": [
+        {
+          "engine": "hirsel",
+          "argv": [
+            "bash",
+            "-c",
+            "cd \"$1\" && exec taskset -c 2 ./bench-hirsel \"$2\" \"$3\"",
+            "run",
+            "{setup}",
+            "table",
+            "20"
+          ]
+        },
+        {
+          "engine": "gomponents",
+          "argv": [
+            "taskset",
+            "-c",
+            "2",
+            "{setup}/bench-go",
+            "table",
+            "20"
+          ]
+        }
+      ],
+      "metrics": [
+        {
+          "name": "case_ns",
+          "unit": "ns",
+          "better": "lower",
+          "from": "output",
+          "path": "/ns"
+        },
+        {
+          "name": "peak_rss",
+          "unit": "bytes",
+          "better": "lower",
+          "from": "peak_rss"
+        }
+      ],
+      "checks": {
+        "expect": {
+          "/case": "table",
+          "/rounds": 20
+        },
+        "same": [
+          "/got",
+          "/check"
+        ]
+      }
+    },
+    {
+      "id": "html-text",
+      "samples": 7,
+      "warmup": 1,
+      "timeout_s": 120,
+      "engines": [
+        {
+          "engine": "hirsel",
+          "argv": [
+            "bash",
+            "-c",
+            "cd \"$1\" && exec taskset -c 2 ./bench-hirsel \"$2\" \"$3\"",
+            "run",
+            "{setup}",
+            "text",
+            "10"
+          ]
+        },
+        {
+          "engine": "gomponents",
+          "argv": [
+            "taskset",
+            "-c",
+            "2",
+            "{setup}/bench-go",
+            "text",
+            "10"
+          ]
+        }
+      ],
+      "metrics": [
+        {
+          "name": "case_ns",
+          "unit": "ns",
+          "better": "lower",
+          "from": "output",
+          "path": "/ns"
+        },
+        {
+          "name": "peak_rss",
+          "unit": "bytes",
+          "better": "lower",
+          "from": "peak_rss"
+        }
+      ],
+      "checks": {
+        "expect": {
+          "/case": "text",
+          "/rounds": 10
+        },
+        "same": [
+          "/got",
+          "/check"
+        ]
+      }
+    }
+  ]
+}

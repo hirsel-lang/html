@@ -1,0 +1,25 @@
+pkg_v1.Package(
+    name: "local/bench",
+    version: "1.0.0",
+    min_hirsel: "0.5.0",
+    charge: ChargeV1,
+    build: Some(Build(root_limit: Some(1073741824))),
+    sources: [("main.hirsel", "main")],
+    dependencies: [
+        ("std", Toolchain(package: "std", major: 1, authority: [])),
+        (
+            "html",
+            Published(
+                package: "hirsel.ai/html",
+                major: 2,
+                root: "sha256:59cc47fe5421a9a1655a02c95f5aeab5a8cbf6a2b6d8e524f4e61e3fa513b0cc",
+                locator: Git(
+                    url: "https://github.com/hirsel-lang/html",
+                    rev: "6674781ec057f1c09537d709a335cd56c9da1f28",
+                ),
+                authority: [],
+            ),
+        ),
+    ],
+    program: Some(Program(module: Some("main"))),
+)

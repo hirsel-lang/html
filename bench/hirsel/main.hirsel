@@ -1,0 +1,103 @@
+//! The Hirsel side of each case. usage: bench CASE ROUNDS
+
+const ROWS: u64 = 10000
+
+fn report(out: Stdout, name: String, rounds: u64, ns: u64, html: Bytes) -> () waits {
+    let mut check = 0u64
+    for b in html {
+        check = int.wrapping_add(int.wrapping_mul(check, 31), int.widen(b))
+    }
+    let got = list.len(html)
+    result
+        .unwrap(stdout.write(
+        out, "{\"case\":\"\(name)\",\"rounds\":\(rounds),\"ns\":\(ns),\"got\":\"\(got)\",\"check\":\"\(check)\"}\n",
+    ))
+}
+
+fn no_attrs(mut a: html.Attrs) {}
+
+fn table(mut out: Bytes, names: List[String]) -> () {
+    result.unwrap(html.render(
+        mut out,
+        scoped fn(mut h: html.Writer) {
+            html.table(
+                mut h,
+                scoped fn(mut a: html.Attrs) {
+                    html.class(mut a, "tickets")
+                },
+                scoped fn(mut h: html.Writer) {
+                    for name in names {
+                        row(mut h, name)
+                    }
+                },
+            )
+        },
+    ))
+}
+
+fn row(mut h: html.Writer, name: String) {
+    html.tr(
+        mut h,
+        scoped fn(mut a: html.Attrs) {
+            html.class(mut a, "row")
+        },
+        scoped fn(mut h: html.Writer) {
+            html.td(
+                mut h,
+                scoped fn(mut a: html.Attrs) {
+                    html.class(mut a, name)
+                },
+                scoped fn(mut h: html.Writer) {
+                    html.text(mut h, name)
+                },
+            )
+            html.td(
+                mut h,
+                no_attrs,
+                scoped fn(mut h: html.Writer) {
+                    html.text(mut h, "open & waiting < 3 days")
+                },
+            )
+        },
+    )
+}
+
+fn paragraphs(mut out: Bytes, texts: List[String]) -> () {
+    result.unwrap(html.render(
+        mut out,
+        scoped fn(mut h: html.Writer) {
+            for text in texts {
+                html.p_text(mut h, no_attrs, text)
+            }
+        },
+    ))
+}
+
+pub fn main(argv: Args, out: Stdout, clock: Clock) -> Result[(), String] waits {
+    let name = string.from(option.unwrap(args.get(argv, 0)))
+    let rounds: u64 = result.unwrap(int.parse_uint(option.unwrap(args.get(argv, 1)), 10))
+    let mut names: List[String] = list.new()
+    let mut texts: List[String] = list.new()
+    for i in 0 .. ROWS {
+        list.push(mut names, "ticket-\(i)")
+        let mut text = string.new()
+        for _ in 0u64 .. 8 {
+            string.push(
+                mut text, "Plain words of an ordinary paragraph number \(i), with R&D in it. ",
+            )
+        }
+        list.push(mut texts, take text)
+    }
+    let mut page: Bytes = list.new()
+    let start = host.mono_ns(clock)
+    for _ in 0u64 .. rounds {
+        page = list.new()
+        if name == "table" {
+            table(mut page, names)
+        } else {
+            paragraphs(mut page, texts)
+        }
+    }
+    report(out, name, rounds, host.mono_ns(clock) - start, page)
+    Ok(())
+}
