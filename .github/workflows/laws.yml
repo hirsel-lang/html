@@ -24,6 +24,9 @@ jobs:
         hirsel.ai/html@2/laws/l1_payloads_change_no_token
         hirsel.ai/html@2/laws/l5_escaping_table
         hirsel.ai/html@2/laws/l7_wpt_svg_p_breakout_and_integration_points
+        hirsel.ai/html@2/laws/tokenizer_oracle_matches_html5lib
+        hirsel.ai/html@2/laws/every_string_writer_escapes
+        hirsel.ai/html@2/laws/long_values_escape_to_the_end
         hirsel.ai/html@2/laws/custom_elements_compose_in_the_document_buffer
         hirsel.ai/html@2/laws/document_with_attrs_renders_and_protects_root_element
         hirsel.ai/html@2/laws/l2_values_stay_in_their_literal
@@ -32,4 +35,4 @@ jobs:
         hirsel.ai/html@2/laws/l6_svg_trees_read_back
         hirsel.ai/html@2/laws/label_for_and_json_ld_script
         hirsel.ai/html@2/laws/seo_and_social_metadata_tags
-      floors: '{".": 11}'
+      floors: '{".": 14}'

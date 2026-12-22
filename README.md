@@ -194,8 +194,7 @@ What is written follows the foreign content rules of the HTML Standard:
 ## What has no API
 
 - Event handler attributes (`onclick` and the rest), `srcdoc`, `http-equiv`.
-- `<object>`, `<embed>`, `<base>`, `<applet>`, `<frame>`, `<math>`, `<template>`,
-  `<noscript>`, `<plaintext>`.
+- `<object>`, `<embed>`, `<base>`, `<applet>`, `<frame>`, `<math>`, `<noscript>`, `<plaintext>`.
 - In SVG: `<script>`, `<style>`, `<animate>`, `<animateMotion>`, `<animateTransform>` and
   `<set>` (an animation can set `href` or an event attribute from a value), `<image>`,
   `<feImage>` and filters, and `xlink:href`.
@@ -240,8 +239,8 @@ and numbers, and is refused when it holds `url(`, `@import`, `expression(`, `<` 
 
 ## Laws
 
-`hirsel test . --all` runs eleven laws in `laws.hirsel`. Their oracles are written in the law file
-from the specifications, not taken from the library.
+`hirsel test . --all` runs the laws in `laws.hirsel` and `conformance.hirsel`. Their oracles
+are written in the law files from the specifications, not taken from the library.
 
 1. A payload in any context changes no tag and no attribute name, and decodes to itself.
    The oracle is an HTML tokenizer written from the WHATWG states, with the tree
@@ -265,7 +264,13 @@ from the specifications, not taken from the library.
 
 Laws 1 to 4 run over an injection corpus and over seeded random payloads.
 
+The tokenizer those laws read with is itself checked against 2,426 cases of
+[html5lib-tests](https://github.com/html5lib/html5lib-tests). `conformance.hirsel` lists the
+cases left out. It also puts a hostile value through every function that writes text or an
+attribute value, and a long one through every escaping context.
+
 ## License
 
-MIT. Law 7 quotes web-platform-tests cases under the 3-clause BSD license in
+MIT. Law 7 quotes web-platform-tests cases under the 3-clause BSD license, and
+`conformance.hirsel` quotes html5lib-tests cases under the MIT license. Both are in
 [NOTICES.md](NOTICES.md).

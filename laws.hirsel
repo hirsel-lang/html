@@ -218,6 +218,8 @@ type Lexer {
     value: Bytes,
     closing: bool,
     raw: Bytes,
+    // In a script: 1 after `<!--`, 2 after a `<script` inside that (13.2.5.20 to 13.2.5.30).
+    escaped: u64,
     refs: bool,
     state: State
 }
@@ -390,6 +392,14 @@ fn closes(src: Bytes, at: u64, tag: Bytes) -> bool {
         return false
     }
     starts_folded(src, at + 2, tag)
+        && (space(src[after]) || src[after] == b'/' || src[after] == b'>')
+}
+
+// True when `src` at `at` is a `<script` that starts the double escaped state (13.2.5.26).
+fn opens_script(src: Bytes, at: u64) -> bool {
+    let after = at + 7
+    after < list.len(src)
+        && starts_folded(src, at, b"<script")
         && (space(src[after]) || src[after] == b'/' || src[after] == b'>')
 }
 
@@ -680,6 +690,7 @@ fn tokenize(input: Bytes) -> Doc {
         value: list.new(),
         closing: false,
         raw: list.new(),
+        escaped: 0,
         refs: false,
         state: Data,
     )
@@ -690,7 +701,26 @@ fn tokenize(input: Bytes) -> Doc {
         match now {
             Data => {
                 if list.len(lx.raw) > 0 {
-                    if c == b'<' && closes(src, i, lx.raw) {
+                    let script = is_word(lx.raw, "script")
+                    if script && lx.escaped == 0 && starts(src, i, "<!--") {
+                        // The dashes can also begin the `-->` that ends the escape.
+                        list.append(mut lx.run, b"<!")
+                        lx.escaped = 1
+                        i += 2
+                    } else if script && lx.escaped != 0 && starts(src, i, "-->") {
+                        list.append(mut lx.run, b"-->")
+                        lx.escaped = 0
+                        i += 3
+                    } else if script && lx.escaped == 1 && opens_script(src, i) {
+                        list.append(mut lx.run, list.slice(src, i, i + 7))
+                        lx.escaped = 2
+                        i += 7
+                    } else if script && lx.escaped == 2 && closes(src, i, lx.raw) {
+                        list.append(mut lx.run, list.slice(src, i, i + 8))
+                        lx.escaped = 1
+                        i += 8
+                    } else if c == b'<' && closes(src, i, lx.raw) {
+                        lx.escaped = 0
                         list.clear(mut lx.raw)
                         lx.state = TagOpen
                         i += 1
@@ -741,9 +771,15 @@ fn tokenize(input: Bytes) -> Doc {
                     lx.closing = false
                     lx.state = TagName
                 } else if c == b'?' {
+                    // An instruction that the input ends in is no token. Without a letter after
+                    // the `?` it is a comment, which the end of the input closes.
                     flush(mut lx)
-                    list.append(mut lx.doc.shape, b"<?>")
+                    let target = i + 1
+                    let instruction = target == list.len(src) || alpha(src[target])
                     i = past_gt(src, i)
+                    if !instruction || src[i - 1] == b'>' {
+                        list.append(mut lx.doc.shape, b"<?>")
+                    }
                     lx.state = Data
                 } else {
                     list.push(mut lx.run, b'<')
@@ -907,8 +943,14 @@ fn tokenize(input: Bytes) -> Doc {
             },
         }
     }
-    flush(mut lx)
     let last = lx.state
+    // 13.2.5.6 and 13.2.5.7: an input that ends in `<` or `</` ends in that text.
+    match last {
+        TagOpen => list.push(mut lx.run, b'<'),
+        EndTagOpen => list.append(mut lx.run, b"</"),
+        _ => {},
+    }
+    flush(mut lx)
     match last {
         Data => {},
         _ => {
@@ -929,6 +971,7 @@ fn tokenize(input: Bytes) -> Doc {
         value: _,
         closing: _,
         raw: _,
+        escaped: _,
         refs: _,
         state: _,
     ) = take lx
