@@ -1,6 +1,6 @@
 pkg_v1.Package(
     name: "hirsel.ai/html",
-    version: "2.2.2",
+    version: "2.2.3",
     min_hirsel: "0.5.0",
     description: Some("Scoped HTML builder with escaping chosen by type."),
     topics: Some(["html", "svg", "templating", "web", "escaping"]),

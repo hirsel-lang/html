@@ -40,8 +40,6 @@ const PIECES: u64 = 68
 
 const BASES: u64 = 10
 
-// ---------------------------------------------------------------------------------------
-// Bytes
 fn space(c: u8) -> bool {
     c == b'\t' || c == b'\n' || c == 0x0cu8 || c == b' '
 }
@@ -168,7 +166,6 @@ fn note(ctx: u64, why: String) -> String {
     out
 }
 
-// ---------------------------------------------------------------------------------------
 // HTML tokenizer (WHATWG HTML 13.2.5)
 // `shape` is every tag with its attribute names, in order: `<div class\x01>` for a start
 // tag whose `class` has a value, `T` for a run of text. `slots` holds each attribute value
@@ -978,7 +975,6 @@ fn tokenize(input: Bytes) -> Doc {
     doc
 }
 
-// ---------------------------------------------------------------------------------------
 // JavaScript string literals (ECMA-262 12.9.4)
 // `code` is the source with each string literal replaced by `S`. `bodies` holds the source
 // between each pair of quotes and `values` the string each literal denotes.
@@ -1146,8 +1142,6 @@ fn scan_js(src: Bytes) -> Option[Js] {
     Some(js)
 }
 
-// ---------------------------------------------------------------------------------------
-// Inputs
 // The injection corpus.
 fn corpus(k: u64) -> String {
     match k {
@@ -1331,8 +1325,6 @@ fn drive(law: fn(String) -> Result[(), String]) -> Result[(), ()] {
     std.prop.check(config, std.prop.string_of(std.prop.char_in('\0', '\u{2100}'), 0, 16), law)
 }
 
-// ---------------------------------------------------------------------------------------
-// Contexts: every place the library puts a run-time string
 // Renders context `ctx` with payload `p` after what `out` holds. Ok(false): the payload was
 // declined by a checked constructor before anything was rendered.
 fn emit(ctx: u64, mut out: Bytes, p: String) -> Result[bool, html.Error] {
@@ -2084,7 +2076,6 @@ fn token_law(p: String) -> Result[(), String] {
     Ok(())
 }
 
-// ---------------------------------------------------------------------------------------
 // Law 2: a value in an expression cannot leave its string literal
 // Scans the decoded attribute value `src`. Its code outside string literals must be
 // exactly `code`, and no literal may hold `$`, `@` or a backtick in its source, which
@@ -2170,7 +2161,6 @@ fn expression_law(p: String) -> Result[(), String] {
     Ok(())
 }
 
-// ---------------------------------------------------------------------------------------
 // Law 3: a SafeUrl cannot change scheme, origin or part
 // The scheme a browser reads (WHATWG URL, basic URL parser): leading and trailing C0
 // controls and spaces are stripped, tabs and line breaks are removed everywhere, and a
@@ -2472,7 +2462,6 @@ fn honest_url(k: u64) -> String {
     }
 }
 
-// ---------------------------------------------------------------------------------------
 // Law 4: no CR or LF in the output
 fn line_law(p: String) -> Result[(), String] {
     for ctx in 0u64 .. CONTEXTS {
@@ -2485,7 +2474,6 @@ fn line_law(p: String) -> Result[(), String] {
     Ok(())
 }
 
-// ---------------------------------------------------------------------------------------
 // Law 5: the escaping table
 // Appends a report to `bad` unless `body` renders exactly `want`.
 fn row(mut bad: String, want: String, body: scoped fn(mut html.Writer)) {
@@ -2534,7 +2522,6 @@ fn refused(mut bad: String, label: String, want: html.Error, body: scoped fn(mut
     }
 }
 
-// ---------------------------------------------------------------------------------------
 // Law 6: an SVG tree reads back as the tree that was written
 const KINDS: u64 = 23
 
@@ -3391,7 +3378,6 @@ fn board_row(mut h: html.Writer, t: Ticket) {
     )
 }
 
-// ---------------------------------------------------------------------------------------
 /// L1. A payload in any context changes no tag and no attribute name, and its decoded
 /// value is the payload. Catches a missed or wrong escape in any context, an attribute name
 /// taken from a value, and a refused render that leaves bytes behind.

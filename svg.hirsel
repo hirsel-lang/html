@@ -157,8 +157,6 @@ pub opaque type Numbers {
     some: bool
 }
 
-// ---------------------------------------------------------------------------------------
-// Numbers
 // The shortest decimal that reads back to `x`, never with an exponent, which is the SVG
 // number grammar without its optional exponent: `-2.5`, `0.1`, `1000000000000000000000`.
 // A value that is not finite is written `NaN`, `inf` or `-inf`.
@@ -200,8 +198,6 @@ fn real(mut out: Bytes, x: f64) {
     }
 }
 
-// ---------------------------------------------------------------------------------------
-// Attributes
 // Every attribute name and keyword below is the library's own text, so it is written as is.
 fn open(mut to: html.Attrs, key: String) -> Bytes {
     let mut out = html.lend(mut to)
@@ -512,8 +508,6 @@ pub fn href_id(mut to: html.Attrs, v: html.Id) {
     shut(mut to, take out)
 }
 
-// ---------------------------------------------------------------------------------------
-// Number lists
 fn listed(mut to: html.Attrs, key: String, build: scoped fn(mut Numbers)) {
     let mut list_ = Numbers(out: open(mut to, key), some: false)
     build(mut list_)
@@ -552,8 +546,6 @@ pub fn number(mut into: Numbers, x: f64) {
     real(mut into.out, x)
 }
 
-// ---------------------------------------------------------------------------------------
-// Path data
 /// Adds `d` to a `path`, as the commands `build` writes. Every command is absolute.
 pub fn d(mut to: html.Attrs, build: scoped fn(mut Path)) {
     let mut data = Path(out: open(mut to, "d"))
@@ -636,8 +628,6 @@ pub fn close(mut data: Path) {
     list.push(mut data.out, b'Z')
 }
 
-// ---------------------------------------------------------------------------------------
-// Transforms
 fn transformed(mut to: html.Attrs, key: String, build: scoped fn(mut Transform)) {
     let mut steps_ = Transform(out: open(mut to, key), some: false)
     build(mut steps_)
@@ -705,8 +695,6 @@ pub fn matrix(mut into: Transform, m: Inline[f64, 6]) {
     list.push(mut into.out, b')')
 }
 
-// ---------------------------------------------------------------------------------------
-// Elements
 /// `<svg>`: the SVG root, and a nested viewport inside one.
 pub fn svg(
     mut h: html.Writer,
