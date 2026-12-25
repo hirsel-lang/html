@@ -45,80 +45,41 @@ fn space(c: u8) -> bool {
 }
 
 fn alpha(c: u8) -> bool {
-    (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z')
+    int.is_ascii_alpha(c)
 }
 
 fn digit(c: u8) -> bool {
-    c >= b'0' && c <= b'9'
+    int.is_ascii_digit(c)
 }
 
 fn small(c: u8) -> u8 {
-    if c >= b'A' && c <= b'Z' {
-        c + 32u8
-    } else {
-        c
-    }
+    int.to_ascii_lower(c)
 }
 
 fn digit_value(c: u8, base: u64) -> Option[u64] {
-    if digit(c) {
-        let value: u64 = int.widen(c - b'0')
-        return Some(value)
+    match int.ascii_digit(c, int.narrow(base)) {
+        Some(v) => Some(int.widen(v)),
+        None => None,
     }
-    if base == 16 && small(c) >= b'a' && small(c) <= b'f' {
-        let value: u64 = int.widen(small(c) - b'a')
-        return Some(value + 10)
-    }
-    None
-}
-
-fn low(v: u64) -> u8 {
-    int.narrow(v)
 }
 
 fn utf8(mut out: Bytes, code: u64) {
-    if code < 0x80 {
-        list.push(mut out, low(code))
-    } else if code < 0x800 {
-        list.push(mut out, low(0xc0 | (code >> 6)))
-        list.push(mut out, low(0x80 | (code & 0x3f)))
-    } else if code < 0x10000 {
-        list.push(mut out, low(0xe0 | (code >> 12)))
-        list.push(mut out, low(0x80 | ((code >> 6) & 0x3f)))
-        list.push(mut out, low(0x80 | (code & 0x3f)))
-    } else {
-        list.push(mut out, low(0xf0 | (code >> 18)))
-        list.push(mut out, low(0x80 | ((code >> 12) & 0x3f)))
-        list.push(mut out, low(0x80 | ((code >> 6) & 0x3f)))
-        list.push(mut out, low(0x80 | (code & 0x3f)))
+    let c = option.unwrap(char.from_u32(int.narrow(code)))
+    for i in 0u64 .. char.utf8_len(c) {
+        list.push(mut out, char.utf8_byte(c, i))
     }
 }
 
 fn given[T](x: Option[T]) -> bool {
-    match x {
-        Some(_) => true,
-        None => false,
-    }
+    option.is_some(x)
 }
 
 fn dup(raw: Bytes) -> Bytes {
-    let mut out: Bytes = list.new()
-    list.append(mut out, raw)
-    out
+    clone(raw)
 }
 
 fn starts(src: Bytes, at: u64, word: String) -> bool {
-    let w = string.as_bytes(word)
-    let n = list.len(w)
-    if at + n > list.len(src) {
-        return false
-    }
-    for k in 0u64 .. n {
-        if src[at + k] != w[k] {
-            return false
-        }
-    }
-    true
+    std.list.starts_with_at(src, at, string.as_bytes(word))
 }
 
 // As `starts`, with `word` in lowercase and `src` in either case.
@@ -136,26 +97,11 @@ fn starts_folded(src: Bytes, at: u64, word: Bytes) -> bool {
 }
 
 fn find(src: Bytes, word: String) -> Option[u64] {
-    let n = list.len(src)
-    let w = string.byte_len(word)
-    if w > n {
-        return None
-    }
-    for at in 0u64 .. n - w + 1 {
-        if starts(src, at, word) {
-            return Some(at)
-        }
-    }
-    None
+    std.list.find_bytes(src, 0, string.as_bytes(word))
 }
 
 fn has(src: Bytes, c: u8) -> bool {
-    for d in src {
-        if d == c {
-            return true
-        }
-    }
-    false
+    list.find_byte(src, 0, list.len(src), c) != None
 }
 
 fn note(ctx: u64, why: String) -> String {
