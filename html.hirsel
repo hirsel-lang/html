@@ -89,28 +89,81 @@ fn reference(mut out: Bytes, c: u8) {
     }
 }
 
+fn flush_escape_mask(mut out: Bytes, raw: Bytes, base: u64, mut from: u64, mask: u64) {
+    let mut m = mask
+    while m != 0 {
+        let pos = base + int.widen(int.trailing_zeros(m))
+        if pos > from {
+            list.append(mut out, list.slice(raw, from, pos))
+        }
+        reference(mut out, raw[pos])
+        from = pos + 1
+        m = m & (m - 1)
+    }
+}
+
+fn escape_long(mut out: Bytes, raw: Bytes, quoted: bool) {
+    let n = list.len(raw)
+    let qbit: u8 = if quoted {
+        4u8
+    } else {
+        0u8
+    }
+    let amp: Simd[u8, 16] = simd.splat(b'&')
+    let gt: Simd[u8, 16] = simd.splat(b'>')
+    let qm: Simd[u8, 16] = simd.splat(qbit)
+    let two: Simd[u8, 16] = simd.splat(2u8)
+    let nul: Simd[u8, 16] = simd.splat(0u8)
+    let lf: Simd[u8, 16] = simd.splat(b'\n')
+    let cr: Simd[u8, 16] = simd.splat(b'\r')
+    let mut from: u64 = 0
+    let mut k: u64 = 0
+    while k < n {
+        let at = if n - k >= 16 {
+            k
+        } else {
+            n - 16
+        }
+        let v: Simd[u8, 16] = list.lanes(raw, at)
+        let hits = (simd.eq(v | qm, amp) | simd.eq(v | two, gt))
+            | (simd.eq(v, nul) | simd.eq(v, lf) | simd.eq(v, cr))
+        let mask = simd.bitmask(hits) >> (k - at)
+        if mask != 0 {
+            flush_escape_mask(mut out, raw, k, mut from, mask)
+        }
+        k = at + 16
+    }
+    if from < n {
+        list.append(mut out, list.slice(raw, from, n))
+    }
+}
+
 // Every byte that needs a reference is at most `>`, so one comparison passes ordinary text.
 fn escape(mut out: Bytes, raw: Bytes, quoted: bool) {
     let n = list.len(raw)
+    if n >= 24 {
+        escape_long(mut out, raw, quoted)
+        return
+    }
+    let special: u64 = if quoted {
+        0x5000004400002401u64
+    } else {
+        0x5000004000002401u64
+    }
     let mut from: u64 = 0
     for k in 0u64 .. n {
         let c = raw[k]
-        if c <= b'>'
-            && (
-                c == b'&'
-                    || c == b'<'
-                    || c == b'>'
-                    || c == b'\n'
-                    || c == b'\r'
-                    || c == 0u8
-                    || (quoted && c == b'"')
-            ) {
-            list.append(mut out, list.slice(raw, from, k))
+        if c <= b'>' && ((special >> int.widen(c)) & 1u64) != 0 {
+            if k > from {
+                list.append(mut out, list.slice(raw, from, k))
+            }
             reference(mut out, c)
             from = k + 1
         }
     }
-    list.append(mut out, list.slice(raw, from, n))
+    if from < n {
+        list.append(mut out, list.slice(raw, from, n))
+    }
 }
 
 fn decimal(mut out: Bytes, n: u64) {
