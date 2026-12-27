@@ -891,12 +891,31 @@ fn tokenize(input: Bytes) -> Doc {
     match last {
         TagOpen => list.push(mut lx.run, b'<'),
         EndTagOpen => list.append(mut lx.run, b"</"),
-        _ => {},
+        Data
+            | TagName
+            | BeforeName
+            | AttrName
+            | AfterName
+            | BeforeValue
+            | Quoted(..)
+            | Unquoted
+            | AfterQuoted
+            | SelfClosing => {},
     }
     flush(mut lx)
     match last {
         Data => {},
-        _ => {
+        TagOpen
+            | EndTagOpen
+            | TagName
+            | BeforeName
+            | AttrName
+            | AfterName
+            | BeforeValue
+            | Quoted(..)
+            | Unquoted
+            | AfterQuoted
+            | SelfClosing => {
             // The input ended inside a tag, which a parser drops.
             let cut = replace(mut lx.seg, list.new())
             list.append(mut lx.doc.shape, cut)
@@ -1055,7 +1074,7 @@ fn scan_js(src: Bytes) -> Option[Js] {
                             (Some(hi), Some(lo)) => {
                                 utf8(mut value, hi * 16 + lo)
                             },
-                            _ => {
+                            (None | Some(..), None | Some(..)) => {
                                 return None
                             },
                         }
@@ -1761,7 +1780,7 @@ fn compare(ctx: u64, p: String) -> Result[List[Bytes], String] {
     let mut benign: Bytes = list.new()
     match emit(ctx, mut benign, MARK) {
         Ok(true) => {},
-        _ => {
+        Ok(..) | Error(..) => {
             return Error(note(ctx, "the benign payload did not render"))
         },
     }
@@ -3356,7 +3375,7 @@ fn l2_values_stay_in_their_literal() -> Result[(), ()] {
                 fail("the literal scanner misreads its own examples")
             }
         },
-        _ => {
+        (None | Some(..), None | Some(..)) => {
             fail("the literal scanner refuses its own examples")
         },
     }
