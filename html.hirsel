@@ -72,20 +72,14 @@ fn refuse(mut v: Sink, e: Error) {
 }
 
 fn reference(mut out: Bytes, c: u8) {
-    if c == b'&' {
-        list.append(mut out, b"&amp;")
-    } else if c == b'<' {
-        list.append(mut out, b"&lt;")
-    } else if c == b'>' {
-        list.append(mut out, b"&gt;")
-    } else if c == b'"' {
-        list.append(mut out, b"&quot;")
-    } else if c == b'\n' {
-        list.append(mut out, b"&#10;")
-    } else if c == b'\r' {
-        list.append(mut out, b"&#13;")
-    } else {
-        list.append(mut out, b"\xef\xbf\xbd")
+    match c {
+        b'&' => list.append(mut out, b"&amp;"),
+        b'<' => list.append(mut out, b"&lt;"),
+        b'>' => list.append(mut out, b"&gt;"),
+        b'"' => list.append(mut out, b"&quot;"),
+        b'\n' => list.append(mut out, b"&#10;"),
+        b'\r' => list.append(mut out, b"&#13;"),
+        _ => list.append(mut out, b"\xef\xbf\xbd"),
     }
 }
 

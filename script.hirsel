@@ -30,10 +30,12 @@ pub fn js(mut e: Expr, lit: FrozenBytes) {
     let raw = bytebuf.as_bytes(lit)
     for c in raw {
         if e.quote == 0u8 {
-            if c == b'\'' || c == b'"' {
-                e.quote = c
-            } else if c == b'`' || c == b'/' {
-                refuse(mut e.sink, Expression)
+            match c {
+                b'\'' | b'"' => {
+                    e.quote = c
+                },
+                b'`' | b'/' => refuse(mut e.sink, Expression),
+                _ => {},
             }
         } else if e.escaped {
             e.escaped = false
