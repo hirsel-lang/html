@@ -202,16 +202,15 @@ fn spells(raw: Bytes, at: u64, word: Bytes) -> bool {
     at + n <= list.len(raw) && std.http1.equal_ascii(list.slice(raw, at, at + n), word)
 }
 
+// True when raw holds word in either ASCII case.
 fn holds(raw: Bytes, word: Bytes) -> bool {
-    let n = list.len(raw)
-    let w = list.len(word)
-    if w > n {
-        return false
-    }
-    for at in 0u64 .. n - w + 1 {
+    let (lower, upper) = (int.to_ascii_lower(word[0]), int.to_ascii_upper(word[0]))
+    let mut from: u64 = 0
+    while let Some(at) = std.list.find_byte2(raw, from, list.len(raw), lower, upper) {
         if spells(raw, at, word) {
             return true
         }
+        from = at + 1
     }
     false
 }
@@ -521,17 +520,50 @@ pub fn meta_property(mut h: Writer, key: MetaKey, content: String) {
 /// reach a script body.
 pub fn script(mut h: Writer, body: FrozenBytes) {
     let raw = bytebuf.as_bytes(body)
-    for c in raw {
-        if c == b'\n' || c == b'\r' {
-            refuse(mut h.sink, Script)
-        }
-    }
-    if holds(raw, b"</script") || holds(raw, b"<!--") {
+    if option.is_some(std.list.find_byte2(raw, 0, list.len(raw), b'\n', b'\r'))
+        || holds(raw, b"</script")
+        || holds(raw, b"<!--") {
         refuse(mut h.sink, Script)
     }
     list.append(mut h.sink.out, b"<script>")
     list.append(mut h.sink.out, raw)
     list.append(mut h.sink.out, b"</script>")
+}
+
+// U+2028 or U+2029 at `k`.
+fn separator(raw: Bytes, k: u64) -> bool {
+    k + 2 < list.len(raw) && raw[k + 1] == 0x80 && raw[k + 2] | 1 == 0xa9
+}
+
+// The first byte from `from` that a JSON body cannot hold as it is, or that may start a
+// line separator. The length when there is none.
+fn json_stop(raw: Bytes, from: u64) -> u64 {
+    let n = list.len(raw)
+    let amp: Simd[u8, 16] = simd.splat(b'&')
+    let gt: Simd[u8, 16] = simd.splat(b'>')
+    let two: Simd[u8, 16] = simd.splat(2u8)
+    let lf: Simd[u8, 16] = simd.splat(b'\n')
+    let cr: Simd[u8, 16] = simd.splat(b'\r')
+    let lead: Simd[u8, 16] = simd.splat(0xe2u8)
+    let mut k = from
+    while k < n && n - k >= 16 {
+        let v: Simd[u8, 16] = list.lanes(raw, k)
+        let hits = (simd.eq(v, amp) | simd.eq(v | two, gt))
+            | (simd.eq(v, lf) | simd.eq(v, cr) | simd.eq(v, lead))
+        let mask = simd.bitmask(hits)
+        if mask != 0 {
+            return k + int.widen(int.trailing_zeros(mask))
+        }
+        k += 16
+    }
+    while k < n {
+        let c = raw[k]
+        if c == b'&' || c | 2 == b'>' || c == b'\n' || c == b'\r' || c == 0xe2 {
+            break
+        }
+        k += 1
+    }
+    k
 }
 
 /// `<script type="application/ld+json">` with a validated JSON body. Refused as `Script` when
@@ -546,32 +578,36 @@ pub fn script_json_ld(mut h: Writer, body: String) {
     list.append(mut h.sink.out, b"<script type=\"application/ld+json\">")
     let raw = string.as_bytes(body)
     let n = list.len(raw)
+    let mut from: u64 = 0
     let mut k: u64 = 0
-    while k < n {
+    loop {
+        k = json_stop(raw, k)
+        if k == n {
+            break
+        }
         let c = raw[k]
+        if c == 0xe2u8 && !separator(raw, k) {
+            k += 1
+            continue
+        }
+        list.append(mut h.sink.out, list.slice(raw, from, k))
         if c == b'<' {
             list.append(mut h.sink.out, b"\\u003c")
         } else if c == b'>' {
             list.append(mut h.sink.out, b"\\u003e")
         } else if c == b'&' {
             list.append(mut h.sink.out, b"\\u0026")
-        } else if c == b'\n' || c == b'\r' {
-            list.push(mut h.sink.out, b' ')
-        } else if c == 0xe2u8
-            && k + 2 < n
-            && raw[k + 1] == 0x80u8
-            && (raw[k + 2] == 0xa8u8 || raw[k + 2] == 0xa9u8) {
-            if raw[k + 2] == 0xa8u8 {
-                list.append(mut h.sink.out, b"\\u2028")
-            } else {
-                list.append(mut h.sink.out, b"\\u2029")
-            }
+        } else if c == 0xe2u8 {
+            list.append(mut h.sink.out, b"\\u202")
+            list.push(mut h.sink.out, raw[k + 2] - 0x70)
             k += 2
         } else {
-            list.push(mut h.sink.out, c)
+            list.push(mut h.sink.out, b' ')
         }
         k += 1
+        from = k
     }
+    list.append(mut h.sink.out, list.slice(raw, from, n))
     list.append(mut h.sink.out, b"</script>")
 }
 
@@ -583,12 +619,12 @@ pub fn style_block(mut h: Writer, body: FrozenBytes) {
         refuse(mut h.sink, Script)
     }
     list.append(mut h.sink.out, b"<style>")
-    for c in raw {
-        if c == b'\n' || c == b'\r' {
-            list.push(mut h.sink.out, b' ')
-        } else {
-            list.push(mut h.sink.out, c)
-        }
+    let mut from: u64 = 0
+    while let Some(at) = std.list.find_byte2(raw, from, list.len(raw), b'\n', b'\r') {
+        list.append(mut h.sink.out, list.slice(raw, from, at))
+        list.push(mut h.sink.out, b' ')
+        from = at + 1
     }
+    list.append(mut h.sink.out, list.slice(raw, from, list.len(raw)))
     list.append(mut h.sink.out, b"</style>")
 }

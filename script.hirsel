@@ -57,36 +57,76 @@ fn hex4(mut out: Bytes, c: u8) {
 // no `&`, `<` or `>` for HTML, no `$` or `@` for expression preprocessors, and no line break.
 fn js_body(mut out: Bytes, raw: Bytes) {
     let n = list.len(raw)
+    let mut from: u64 = 0
     let mut k: u64 = 0
-    while k < n {
+    loop {
+        k = js_stop(raw, k)
+        if k == n {
+            break
+        }
         let c = raw[k]
-        if c < 0x20u8
-            || c == 0x7fu8
-            || c == b'\\'
-            || c == b'\''
-            || c == b'"'
-            || c == b'`'
-            || c == b'&'
-            || c == b'<'
-            || c == b'>'
-            || c == b'$'
-            || c == b'@' {
-            hex4(mut out, c)
-        } else if c == 0xe2u8
-            && k + 2 < n
-            && raw[k + 1] == 0x80u8
-            && (raw[k + 2] == 0xa8u8 || raw[k + 2] == 0xa9u8) {
-            if raw[k + 2] == 0xa8u8 {
-                list.append(mut out, b"\\u2028")
-            } else {
-                list.append(mut out, b"\\u2029")
-            }
+        if c == 0xe2 && !separator(raw, k) {
+            k += 1
+            continue
+        }
+        list.append(mut out, list.slice(raw, from, k))
+        if c == 0xe2 {
+            list.append(mut out, b"\\u202")
+            list.push(mut out, raw[k + 2] - 0x70)
             k += 2
         } else {
-            list.push(mut out, c)
+            hex4(mut out, c)
+        }
+        k += 1
+        from = k
+    }
+    list.append(mut out, list.slice(raw, from, n))
+}
+
+// The first byte from `from` that `js_body` rewrites, or that may start a line separator.
+// The length when there is none.
+fn js_stop(raw: Bytes, from: u64) -> u64 {
+    let n = list.len(raw)
+    let control: Simd[u8, 16] = simd.splat(0x20u8)
+    let del: Simd[u8, 16] = simd.splat(0x7fu8)
+    let slash: Simd[u8, 16] = simd.splat(b'\\')
+    let single: Simd[u8, 16] = simd.splat(b'\'')
+    let dollar: Simd[u8, 16] = simd.splat(b'$')
+    let amp: Simd[u8, 16] = simd.splat(b'&')
+    let gt: Simd[u8, 16] = simd.splat(b'>')
+    let tick: Simd[u8, 16] = simd.splat(b'`')
+    let lead: Simd[u8, 16] = simd.splat(0xe2u8)
+    let two: Simd[u8, 16] = simd.splat(2u8)
+    let four: Simd[u8, 16] = simd.splat(4u8)
+    let mut k = from
+    while k < n && n - k >= 16 {
+        let v: Simd[u8, 16] = list.lanes(raw, k)
+        // `"` and `&`, `<` and `>`, `@` and the backtick each differ in one bit.
+        let hits = (simd.lt(v, control) | simd.eq(v, del) | simd.eq(v, slash))
+            | (simd.eq(v, single) | simd.eq(v, dollar) | simd.eq(v | four, amp))
+            | (simd.eq(v | two, gt) | simd.eq(v | control, tick) | simd.eq(v, lead))
+        let mask = simd.bitmask(hits)
+        if mask != 0 {
+            return k + int.widen(int.trailing_zeros(mask))
+        }
+        k += 16
+    }
+    while k < n {
+        let c = raw[k]
+        if c < 0x20
+            || c == 0x7f
+            || c == b'\\'
+            || c == b'\''
+            || c == b'$'
+            || c | 4 == b'&'
+            || c | 2 == b'>'
+            || c | 0x20 == b'`'
+            || c == 0xe2 {
+            break
         }
         k += 1
     }
+    k
 }
 
 // A hole right after a backslash would become part of the author's escape.

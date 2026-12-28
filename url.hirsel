@@ -31,11 +31,30 @@ fn ends_part(c: u8) -> bool {
     c == b'/' || c == b'?' || c == b'#'
 }
 
+// Eight bytes from space to `~`, none a backslash.
+fn plain_word(word: u64) -> bool {
+    let high: u64 = 0x8080_8080_8080_8080
+    let low: u64 = 0x7f7f_7f7f_7f7f_7f7f
+    let ones: u64 = 0x0101_0101_0101_0101
+    let slash = word ^ 0x5c5c_5c5c_5c5c_5c5c
+    let del = word ^ low
+    if word & high != 0 {
+        return false
+    }
+    // No byte is over 0x7f, so adding 0x60 or 0x7f to each carries into no other byte.
+    let printable = word + 0x60 * ones
+    printable & (slash + low) & (del + low) & high == high
+}
+
 // A C0 or C1 control, DEL or a backslash anywhere. Browsers drop tabs and line breaks from a
 // URL and read `\` as `/`, so either would let the checked text and the parsed URL differ.
 fn url_bytes(raw: Bytes) -> bool {
     let n = list.len(raw)
-    for k in 0u64 .. n {
+    let mut from: u64 = 0
+    while n - from >= 8 && plain_word(list.word_le(raw, from)) {
+        from += 8
+    }
+    for k in from .. n {
         let c = raw[k]
         if c < 0x20u8 || c == 0x7fu8 || c == b'\\' {
             return false
