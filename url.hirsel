@@ -199,7 +199,12 @@ pub fn href(mut to: Attrs, v: SafeUrl) {
 /// Adds a URL attribute as `base` followed by the parts `tail` writes, each percent-encoded,
 /// so a URL with an id or a query needs no `String`. The parts cannot change the scheme or
 /// the host of `base`.
-pub fn url_attr_with(mut to: Attrs, which: UrlAttr, base: SafeUrl, tail: scoped fn(mut UrlTail)) {
+pub fn url_attr_with(
+    mut to: Attrs,
+    which: UrlAttr,
+    base: SafeUrl,
+    tail: scoped fn(mut UrlTail) nowait,
+) {
     let raw = string.as_bytes(base.raw)
     let n = list.len(raw)
     let mut queried = false
@@ -227,7 +232,7 @@ pub fn url_attr_with(mut to: Attrs, which: UrlAttr, base: SafeUrl, tail: scoped 
 }
 
 /// As `url_attr_with`, for `href`.
-pub fn href_with(mut to: Attrs, base: SafeUrl, tail: scoped fn(mut UrlTail)) {
+pub fn href_with(mut to: Attrs, base: SafeUrl, tail: scoped fn(mut UrlTail) nowait) {
     url_attr_with(mut to, Href, base, tail)
 }
 
@@ -339,7 +344,7 @@ pub fn script_src(mut h: Writer, v: ResourceUrl, how: ScriptLoad) {
 }
 
 /// `<iframe src>`. `src` is written first, so no later attribute replaces it.
-pub fn iframe(mut h: Writer, v: ResourceUrl, attrs: scoped fn(mut Attrs)) {
+pub fn iframe(mut h: Writer, v: ResourceUrl, attrs: scoped fn(mut Attrs) nowait) {
     list.append(mut h.sink.out, b"<iframe src=\"")
     escape(mut h.sink.out, bytebuf.as_bytes(v.raw), true)
     list.push(mut h.sink.out, b'"')

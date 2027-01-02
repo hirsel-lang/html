@@ -120,9 +120,9 @@ pub fn property(mut to: CustomAttrs, key: CustomProperty, value: String) {
 pub fn custom_element(
     mut h: Writer,
     tag: CustomTag,
-    props: scoped fn(mut CustomAttrs),
-    attrs: scoped fn(mut Attrs),
-    children: scoped fn(mut Writer),
+    props: scoped fn(mut CustomAttrs) nowait,
+    attrs: scoped fn(mut Attrs) nowait,
+    children: scoped fn(mut Writer) nowait,
 ) {
     element(
         mut h,
@@ -139,10 +139,18 @@ pub fn custom_element(
     )
 }
 
-pub fn template(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+pub fn template(
+    mut h: Writer,
+    attrs: scoped fn(mut Attrs) nowait,
+    children: scoped fn(mut Writer) nowait,
+) {
     element(mut h, "template", attrs, children)
 }
 
-pub fn slot(mut h: Writer, attrs: scoped fn(mut Attrs), fallback: scoped fn(mut Writer)) {
+pub fn slot(
+    mut h: Writer,
+    attrs: scoped fn(mut Attrs) nowait,
+    fallback: scoped fn(mut Writer) nowait,
+) {
     element(mut h, "slot", attrs, fallback)
 }

@@ -332,7 +332,7 @@ fn finish(mut out: Bytes, entry: u64, take h: Writer) -> Result[(), Error] {
 /// Appends the fragment `body` writes. The appended bytes hold no CR or LF.
 /// Fails: the first `Error` any call inside `body` met; `out` is then at its entry length.
 /// Alloc: GROWTH of out. Cost: O(output bytes).
-pub fn render(mut out: Bytes, body: scoped fn(mut Writer)) -> Result[(), Error] {
+pub fn render(mut out: Bytes, body: scoped fn(mut Writer) nowait) -> Result[(), Error] {
     let entry = list.len(out)
     let mut h = begin(mut out)
     body(mut h)
@@ -347,10 +347,10 @@ pub fn render(mut out: Bytes, body: scoped fn(mut Writer)) -> Result[(), Error] 
 pub fn document_with_attrs(
     mut out: Bytes,
     lang: Name,
-    html_attrs: scoped fn(mut Attrs),
+    html_attrs: scoped fn(mut Attrs) nowait,
     heading: String,
-    head: scoped fn(mut Writer),
-    body: scoped fn(mut Writer),
+    head: scoped fn(mut Writer) nowait,
+    body: scoped fn(mut Writer) nowait,
 ) -> Result[(), Error] {
     let entry = list.len(out)
     let mut h = begin(mut out)
@@ -376,14 +376,14 @@ pub fn document(
     mut out: Bytes,
     lang: Name,
     heading: String,
-    head: scoped fn(mut Writer),
-    body: scoped fn(mut Writer),
+    head: scoped fn(mut Writer) nowait,
+    body: scoped fn(mut Writer) nowait,
 ) -> Result[(), Error] {
     document_with_attrs(mut out, lang, plain, heading, head, body)
 }
 
 /// Renders `body` into a fresh buffer and seals it. Fails as `render`.
-pub fn markup(body: scoped fn(mut Writer)) -> Result[Markup, Error] {
+pub fn markup(body: scoped fn(mut Writer) nowait) -> Result[Markup, Error] {
     let mut out: Bytes = list.new()
     render(mut out, body)?
     Ok(Markup(raw: take out))
@@ -427,7 +427,7 @@ pub fn plain(mut to: Attrs) {}
 /// The content that adds nothing.
 pub fn empty(mut h: Writer) {}
 
-fn start_tag(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs)) {
+fn start_tag(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs) nowait) {
     list.push(mut h.sink.out, b'<')
     list.append(mut h.sink.out, string.as_bytes(tag))
     let mut to = Attrs(sink: replace(mut h.sink, hollow()), skip_lang: false)
@@ -445,15 +445,15 @@ fn end_tag(mut h: Writer, tag: String) {
 pkg fn element(
     mut h: Writer,
     tag: String,
-    attrs: scoped fn(mut Attrs),
-    children: scoped fn(mut Writer),
+    attrs: scoped fn(mut Attrs) nowait,
+    children: scoped fn(mut Writer) nowait,
 ) {
     start_tag(mut h, tag, attrs)
     children(mut h)
     end_tag(mut h, tag)
 }
 
-pkg fn element_text(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), v: String) {
+pkg fn element_text(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs) nowait, v: String) {
     start_tag(mut h, tag, attrs)
     text(mut h, v)
     end_tag(mut h, tag)
@@ -461,7 +461,11 @@ pkg fn element_text(mut h: Writer, tag: String, attrs: scoped fn(mut Attrs), v: 
 
 /// `<pre>`. The parser drops one line break after the start tag, so the tag is followed by
 /// `&#10;` and content that begins with a line break keeps it.
-pub fn pre(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut Writer)) {
+pub fn pre(
+    mut h: Writer,
+    attrs: scoped fn(mut Attrs) nowait,
+    children: scoped fn(mut Writer) nowait,
+) {
     start_tag(mut h, "pre", attrs)
     list.append(mut h.sink.out, b"&#10;")
     children(mut h)
@@ -469,7 +473,7 @@ pub fn pre(mut h: Writer, attrs: scoped fn(mut Attrs), children: scoped fn(mut W
 }
 
 /// `<textarea>` holding `v` as its text. The start tag is followed by `&#10;`, as in `pre`.
-pub fn textarea(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+pub fn textarea(mut h: Writer, attrs: scoped fn(mut Attrs) nowait, v: String) {
     start_tag(mut h, "textarea", attrs)
     list.append(mut h.sink.out, b"&#10;")
     escape(mut h.sink.out, string.as_bytes(v), false)
@@ -477,7 +481,7 @@ pub fn textarea(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
 }
 
 /// `<option>` holding `v` as its text.
-pub fn option(mut h: Writer, attrs: scoped fn(mut Attrs), v: String) {
+pub fn option(mut h: Writer, attrs: scoped fn(mut Attrs) nowait, v: String) {
     element_text(mut h, "option", attrs, v)
 }
 

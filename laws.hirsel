@@ -1270,7 +1270,7 @@ fn owned(p: String) -> String {
 
 // Runs a law over the corpus, over seeded payloads built from `piece`, and over seeded
 // strings of arbitrary characters.
-fn drive(law: fn(String) -> Result[(), String]) -> Result[(), ()] {
+fn drive(law: fn(String) -> Result[(), String] nowait) -> Result[(), ()] {
     for k in 0u64 .. CORPUS {
         if let Error(why) = law(corpus(k)) {
             let mut report = string.from("corpus ")
@@ -2441,7 +2441,7 @@ fn line_law(p: String) -> Result[(), String] {
 
 // Law 5: the escaping table
 // Appends a report to `bad` unless `body` renders exactly `want`.
-fn row(mut bad: String, want: String, body: scoped fn(mut html.Writer)) {
+fn row(mut bad: String, want: String, body: scoped fn(mut html.Writer) nowait) {
     let mut out: Bytes = list.new()
     let rendered = html.render(mut out, body)
     let same = match rendered {
@@ -2474,7 +2474,12 @@ fn error_code(e: html.Error) -> u64 {
 
 // Appends a report to `bad` unless `body` is refused with `want` and leaves `out` as it
 // was.
-fn refused(mut bad: String, label: String, want: html.Error, body: scoped fn(mut html.Writer)) {
+fn refused(
+    mut bad: String,
+    label: String,
+    want: html.Error,
+    body: scoped fn(mut html.Writer) nowait,
+) {
     let mut out = dup(string.as_bytes(SEED))
     let rendered = html.render(mut out, body)
     let same = match rendered {
@@ -2883,8 +2888,8 @@ fn grow(mut h: html.Writer, code: List[u64], node: u64, depth: u64) {
     let n = pick(code, node, 1)
     let make: fn(
         mut html.Writer,
-        scoped fn(mut html.Attrs),
-        scoped fn(mut html.Writer),
+        scoped fn(mut html.Attrs) nowait,
+        scoped fn(mut html.Writer) nowait,
     ) = match kind {
         0 => html.svg.g,
         1 => html.svg.rect,
@@ -3956,7 +3961,11 @@ fn l6_svg_trees_read_back() -> Result[(), ()] {
 
 // The tree a builder fragment parses to, in `tokenize`'s shape, against the shape of a
 // WPT expected tree.
-fn wpt_tree(case: String, body: scoped fn(mut html.Writer), want: String) -> Result[(), String] {
+fn wpt_tree(
+    case: String,
+    body: scoped fn(mut html.Writer) nowait,
+    want: String,
+) -> Result[(), String] {
     let mut out: Bytes = list.new()
     let Ok(()) = html.render(mut out, body) else {
         return Error("\(case): refused")

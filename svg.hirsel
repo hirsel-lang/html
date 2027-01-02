@@ -508,7 +508,7 @@ pub fn href_id(mut to: html.Attrs, v: html.Id) {
     shut(mut to, take out)
 }
 
-fn listed(mut to: html.Attrs, key: String, build: scoped fn(mut Numbers)) {
+fn listed(mut to: html.Attrs, key: String, build: scoped fn(mut Numbers) nowait) {
     let mut list_ = Numbers(out: open(mut to, key), some: false)
     build(mut list_)
     let Numbers(out: take out, some: _) = take list_
@@ -516,12 +516,12 @@ fn listed(mut to: html.Attrs, key: String, build: scoped fn(mut Numbers)) {
 }
 
 /// Adds `points` to a `polyline` or a `polygon`, as the points `build` writes.
-pub fn points(mut to: html.Attrs, build: scoped fn(mut Numbers)) {
+pub fn points(mut to: html.Attrs, build: scoped fn(mut Numbers) nowait) {
     listed(mut to, "points", build)
 }
 
 /// Adds `stroke-dasharray`, as the lengths `build` writes.
-pub fn dasharray(mut to: html.Attrs, build: scoped fn(mut Numbers)) {
+pub fn dasharray(mut to: html.Attrs, build: scoped fn(mut Numbers) nowait) {
     listed(mut to, "stroke-dasharray", build)
 }
 
@@ -547,7 +547,7 @@ pub fn number(mut into: Numbers, x: f64) {
 }
 
 /// Adds `d` to a `path`, as the commands `build` writes. Every command is absolute.
-pub fn d(mut to: html.Attrs, build: scoped fn(mut Path)) {
+pub fn d(mut to: html.Attrs, build: scoped fn(mut Path) nowait) {
     let mut data = Path(out: open(mut to, "d"))
     build(mut data)
     let Path(out: take out) = take data
@@ -628,7 +628,7 @@ pub fn close(mut data: Path) {
     list.push(mut data.out, b'Z')
 }
 
-fn transformed(mut to: html.Attrs, key: String, build: scoped fn(mut Transform)) {
+fn transformed(mut to: html.Attrs, key: String, build: scoped fn(mut Transform) nowait) {
     let mut steps_ = Transform(out: open(mut to, key), some: false)
     build(mut steps_)
     let Transform(out: take out, some: _) = take steps_
@@ -636,12 +636,12 @@ fn transformed(mut to: html.Attrs, key: String, build: scoped fn(mut Transform))
 }
 
 /// Adds `transform`, as the steps `build` writes. The last step written applies first.
-pub fn transform(mut to: html.Attrs, build: scoped fn(mut Transform)) {
+pub fn transform(mut to: html.Attrs, build: scoped fn(mut Transform) nowait) {
     transformed(mut to, "transform", build)
 }
 
 /// Adds `gradientTransform` to a gradient.
-pub fn gradient_transform(mut to: html.Attrs, build: scoped fn(mut Transform)) {
+pub fn gradient_transform(mut to: html.Attrs, build: scoped fn(mut Transform) nowait) {
     transformed(mut to, "gradientTransform", build)
 }
 
@@ -698,8 +698,8 @@ pub fn matrix(mut into: Transform, m: Inline[f64, 6]) {
 /// `<svg>`: the SVG root, and a nested viewport inside one.
 pub fn svg(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "svg", attrs, children)
 }
@@ -707,8 +707,8 @@ pub fn svg(
 /// `<g>`.
 pub fn g(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "g", attrs, children)
 }
@@ -716,8 +716,8 @@ pub fn g(
 /// `<defs>`.
 pub fn defs(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "defs", attrs, children)
 }
@@ -725,8 +725,8 @@ pub fn defs(
 /// `<symbol>`.
 pub fn symbol(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "symbol", attrs, children)
 }
@@ -734,8 +734,8 @@ pub fn symbol(
 /// `<use>`. Name its target with `href_id`, or with `html.href` and an `html.SafeUrl`.
 pub fn use(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "use", attrs, children)
 }
@@ -743,8 +743,8 @@ pub fn use(
 /// `<marker>`.
 pub fn marker(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "marker", attrs, children)
 }
@@ -752,8 +752,8 @@ pub fn marker(
 /// `<clipPath>`.
 pub fn clip_path(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "clipPath", attrs, children)
 }
@@ -761,8 +761,8 @@ pub fn clip_path(
 /// `<linearGradient>`.
 pub fn linear_gradient(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "linearGradient", attrs, children)
 }
@@ -770,8 +770,8 @@ pub fn linear_gradient(
 /// `<radialGradient>`.
 pub fn radial_gradient(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "radialGradient", attrs, children)
 }
@@ -779,8 +779,8 @@ pub fn radial_gradient(
 /// `<stop>`.
 pub fn stop(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "stop", attrs, children)
 }
@@ -788,8 +788,8 @@ pub fn stop(
 /// `<path>`.
 pub fn path(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "path", attrs, children)
 }
@@ -797,8 +797,8 @@ pub fn path(
 /// `<line>`.
 pub fn line(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "line", attrs, children)
 }
@@ -806,8 +806,8 @@ pub fn line(
 /// `<polyline>`.
 pub fn polyline(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "polyline", attrs, children)
 }
@@ -815,8 +815,8 @@ pub fn polyline(
 /// `<polygon>`.
 pub fn polygon(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "polygon", attrs, children)
 }
@@ -824,8 +824,8 @@ pub fn polygon(
 /// `<rect>`.
 pub fn rect(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "rect", attrs, children)
 }
@@ -833,8 +833,8 @@ pub fn rect(
 /// `<circle>`.
 pub fn circle(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "circle", attrs, children)
 }
@@ -842,8 +842,8 @@ pub fn circle(
 /// `<ellipse>`.
 pub fn ellipse(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "ellipse", attrs, children)
 }
@@ -851,8 +851,8 @@ pub fn ellipse(
 /// `<text>`. Its content is `html.text` and `tspan`.
 pub fn text(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "text", attrs, children)
 }
@@ -860,8 +860,8 @@ pub fn text(
 /// `<tspan>`.
 pub fn tspan(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "tspan", attrs, children)
 }
@@ -870,8 +870,8 @@ pub fn tspan(
 /// Its content is HTML (13.2.6, an HTML integration point).
 pub fn title(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "title", attrs, children)
 }
@@ -879,8 +879,8 @@ pub fn title(
 /// `<desc>`. Its content is HTML, as in `title`.
 pub fn desc(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "desc", attrs, children)
 }
@@ -889,28 +889,28 @@ pub fn desc(
 /// the other HTML elements.
 pub fn foreign_object(
     mut h: html.Writer,
-    attrs: scoped fn(mut html.Attrs),
-    children: scoped fn(mut html.Writer),
+    attrs: scoped fn(mut html.Attrs) nowait,
+    children: scoped fn(mut html.Writer) nowait,
 ) {
     html.element(mut h, "foreignObject", attrs, children)
 }
 
 /// `<text>` holding `v` as its text.
-pub fn text_text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), v: String) {
+pub fn text_text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs) nowait, v: String) {
     html.element_text(mut h, "text", attrs, v)
 }
 
 /// `<tspan>` holding `v` as its text.
-pub fn tspan_text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), v: String) {
+pub fn tspan_text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs) nowait, v: String) {
     html.element_text(mut h, "tspan", attrs, v)
 }
 
 /// `<title>` holding `v` as its text.
-pub fn title_text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), v: String) {
+pub fn title_text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs) nowait, v: String) {
     html.element_text(mut h, "title", attrs, v)
 }
 
 /// `<desc>` holding `v` as its text.
-pub fn desc_text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs), v: String) {
+pub fn desc_text(mut h: html.Writer, attrs: scoped fn(mut html.Attrs) nowait, v: String) {
     html.element_text(mut h, "desc", attrs, v)
 }
